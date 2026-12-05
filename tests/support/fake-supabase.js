@@ -139,6 +139,8 @@ export function makeClient() {
     functions: { invoke: async (name, options) => {
       if (name === 'portfolio-performance') return { data: {
         status: 'ok',
+        // 每年股票損益（V3.52.0）；測試要的話設 globalThis.__performanceYearly，沒設就跟舊引擎一樣沒有這個欄位
+        yearly: globalThis.__performanceYearly,
         benchmarkLabels: { mixed: '0050＋VOO 動態混合', '0050': '0050', VOO: 'VOO', QQQ: 'QQQ', SOXX: 'SOXX' },
         benchmarkOptions: { all: ['mixed', 'VOO', 'QQQ', 'SOXX'], tw: ['0050'], us: ['VOO', 'QQQ', 'SOXX'] },
         coverage: { requested: 6, missing: 0 },
