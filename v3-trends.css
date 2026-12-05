@@ -272,3 +272,8 @@ body::before{
 /* 質押擔保維持率：離追繳線 30 個百分點內轉橘、跌破轉紅。 */
 .pledgeRatio.warn{color:#c47a1c}.pledgeRatio.danger{color:#d95f68;font-weight:700}
 .trendChange .trendR2{margin-left:auto;color:#8c95a5;font-size:12px;font-style:normal;font-weight:600;white-space:nowrap}
+/* 淨資產趨勢 ↔ 每年股票損益直方圖（V3.52.0） */
+.trendToggles{display:flex;align-items:center;gap:6px}
+.trend svg .trendBarValue{fill:var(--color-text-muted,#8c95a5);font-weight:800}
+.trendYearlyEmpty{padding:42px 0;text-align:center;color:var(--color-text-muted,#8c95a5);font-size:13px}
+.trendYearlyNote{margin:4px 0 0;color:var(--color-text-muted,#8c95a5);font-size:10px;line-height:1.5}

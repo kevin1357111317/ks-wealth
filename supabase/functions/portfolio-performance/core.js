@@ -382,3 +382,69 @@ export function transactionFlows(transactions, stockByKey) {
 }
 
 export { summarizePerformance };
+
+// 每年的股票損益（屋主 2026-12-06 要求，在淨資產趨勢切換成直方圖）。
+// 損益 = 年底市值 − 年初市值 − 當年淨投入。年底市值取當年最後一個有快照的交易日收盤
+// （美股 × 當日匯率）；淨投入用 transactionFlows 的私帳實際金額（買進含手續費、賣出已扣
+// 費用、股息是流出），所以匯差、手續費、股息全部落在損益裡，跟手算「今年賺多少」同一套口徑。
+// 報酬率用 Modified Dietz：分母 = 年初市值 + Σ 淨投入 × 當年剩下的時間比例。
+//
+// 快照只在「有持股而且算得出市值」的日子產生，所以整年最後兩週一張快照都沒有，代表年底
+// 已經全部出清，年底市值是 0，而不是沿用更早那一天的市值。（台股、美股十二月下旬都有開盤，
+// 只要還有持股，最後兩週一定有快照。）
+const EMPTY_GAP_DAYS = 14;
+const dayNumber = date => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+export function yearlyProfit({ snapshots, flows }) {
+  const rows = (snapshots ?? []).filter(row => row?.date);
+  if (!rows.length) return [];
+  const value = row => n(row.twTwd) + n(row.usTwd);
+  const lastDate = rows.at(-1).date;
+  const lastYear = Number(lastDate.slice(0, 4));
+  const flowRows = Object.entries(flows ?? {})
+    .map(([date, flow]) => ({ date, amount: n(flow?.twTwd) + n(flow?.usTwd) }))
+    .filter(row => row.amount && row.date <= lastDate)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const firstYear = Math.min(Number(rows[0].date.slice(0, 4)), Number(flowRows[0]?.date.slice(0, 4) ?? lastYear));
+
+  const valueAt = date => {
+    let hit = null;
+    for (const row of rows) {
+      if (row.date > date) break;
+      hit = row;
+    }
+    if (!hit) return 0;
+    if (date >= lastDate) return value(hit);
+    return dayNumber(date) - dayNumber(hit.date) > EMPTY_GAP_DAYS ? 0 : value(hit);
+  };
+
+  const result = [];
+  for (let year = firstYear; year <= lastYear; year += 1) {
+    const periodStart = `${year - 1}-12-31`;
+    const periodEnd = year === lastYear ? lastDate : `${year}-12-31`;
+    const startValue = valueAt(periodStart);
+    const endValue = year === lastYear ? value(rows.at(-1)) : valueAt(periodEnd);
+    const span = Math.max(1, dayNumber(periodEnd) - dayNumber(periodStart));
+    let netFlow = 0;
+    let weighted = 0;
+    for (const row of flowRows) {
+      if (row.date <= periodStart || row.date > periodEnd) continue;
+      netFlow += row.amount;
+      weighted += row.amount * (dayNumber(periodEnd) - dayNumber(row.date)) / span;
+    }
+    if (!startValue && !endValue && !netFlow) continue;
+    const capital = startValue + weighted;
+    const profit = endValue - startValue - netFlow;
+    result.push({
+      year,
+      endDate: periodEnd,
+      startValue,
+      endValue,
+      netFlow,
+      profit,
+      capital,
+      returnRate: capital > 0 ? profit / capital : null,
+    });
+  }
+  return result;
+}
