@@ -137,7 +137,10 @@ export function makeClient() {
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
     removeChannel: () => {},
     functions: { invoke: async (name, options) => {
+      // 測試可以設 globalThis.__performanceHang 模擬「線上還在算」：永遠不回來
+      if (name === 'portfolio-performance' && globalThis.__performanceHang) return new Promise(() => {});
       if (name === 'portfolio-performance') return { data: {
+        fnVersion: globalThis.__performanceEngine,
         status: 'ok',
         // 每年股票損益（V3.52.0）；測試要的話設 globalThis.__performanceYearly，沒設就跟舊引擎一樣沒有這個欄位
         yearly: globalThis.__performanceYearly,
