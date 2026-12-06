@@ -123,3 +123,45 @@ test('舊引擎沒有 yearly：不壞掉，說明引擎還沒更新', { skip }, 
   await page.click('[data-overview-view="yearly"]');
   await page.waitForSelector('[data-trend-yearly-state="engine"]');
 });
+
+test('每年損益存在手機：重開 App 時線上還在算，也直接畫上次的結果', { skip }, async t => {
+  const engine = (await readFile(new URL('../app-v3.js', import.meta.url), 'utf8'))
+    .match(/const PERFORMANCE_ENGINE_VERSION = '([^']+)'/)[1];
+  const base = await readFile(new URL('./support/fake-supabase.js', import.meta.url), 'utf8');
+  const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
+  const server = http.createServer((req, res) => {
+    const file = join(REPO, req.url.split('?')[0].replace(/^\/+/, '') || 'index.html');
+    if (!file.startsWith(REPO) || !existsSync(file)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'text/plain' });
+    createReadStream(file).pipe(res);
+  });
+  await new Promise(resolve => server.listen(0, resolve));
+  const browser = await chromium.launch({ executablePath: BROWSER });
+  t.after(async () => { await browser.close(); server.close(); });
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: 'zh-TW' });
+  let stub = `${base}
+globalThis.__performanceEngine = ${JSON.stringify(engine)};
+globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
+  await page.route('**/cdn.jsdelivr.net/**', route =>
+    route.fulfill({ status: 200, contentType: 'text/javascript', body: stub }));
+  await page.route('**fonts.g**', route => route.abort());
+  const url = `http://127.0.0.1:${server.address().port}/index.html`;
+  await page.goto(url);
+  await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
+  await page.click('[data-tab="husband"]');
+  await page.click('[data-overview-view="yearly"]');
+  await page.waitForSelector('[data-trend-bar="2025"]');
+  assert.ok(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('ks-yearly|U1|husband'))), '算完要存起來');
+
+  // 重開：這次線上永遠算不完，畫面仍然馬上有上次的長條，並註明背景更新中
+  stub = `${base}
+globalThis.__performanceHang = true;`;
+  await page.reload();
+  await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
+  await page.click('[data-tab="husband"]');
+  await page.click('[data-overview-view="yearly"]');
+  await page.waitForSelector('[data-trend-bar="2025"]', { timeout: 5_000 });
+  assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+322萬');
+  assert.match(await page.textContent('.trendYearlyNote'), /背景更新中/);
+  assert.equal(await page.locator('[data-trend-yearly-state="loading"]').count(), 0);
+});

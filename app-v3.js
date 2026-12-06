@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.53.0';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.53.0';
-import { calculateUsd } from './usd-core.js?v=V3.53.0';
-import { calculateGold } from './gold-core.js?v=V3.53.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.53.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.53.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.53.0';
+} from './financial-core.js?v=V3.53.1';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.53.1';
+import { calculateUsd } from './usd-core.js?v=V3.53.1';
+import { calculateGold } from './gold-core.js?v=V3.53.1';
+import { calculateLoanCashflow } from './loan-core.js?v=V3.53.1';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.53.1';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.53.1';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.53.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.53.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.53.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.53.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.53.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.53.0';
+} from './health-core.js?v=V3.53.1';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.53.1';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.53.1';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.53.1';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V3.53.1';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.53.1';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -303,22 +303,47 @@ function overviewHead(actions) {
 
 const trendPercentToggle = () => `<button class="trendToggle" data-trend-toggle>${trendMode === 'value' ? '%' : 'NT$'}</button>`;
 
+// 每年損益要等 portfolio-performance 把整段歷史重算一次（十幾秒），所以上次的結果存在這台手機，
+// 打開直接畫，背景再重抓、抓到就換成新的（屋主 2026-12-06）。過去的年份幾乎不會變，只有今年那根會動。
+// key 帶使用者 id，換帳號時跟首頁快取一起清掉；引擎版本不同就不用，避免拿舊算法的數字。
+const YEARLY_CACHE_PREFIX = 'ks-yearly|';
+const yearlyCacheKey = owner => session?.user?.id ? `${YEARLY_CACHE_PREFIX}${session.user.id}|${owner}` : '';
+
+function readYearlyCache(owner) {
+  try {
+    const cached = JSON.parse(localStorage.getItem(yearlyCacheKey(owner)) ?? 'null');
+    return cached?.engine === PERFORMANCE_ENGINE_VERSION && Array.isArray(cached.yearly) ? cached.yearly : null;
+  } catch { return null; }
+}
+
+function writeYearlyCache(owner, yearly) {
+  const key = yearlyCacheKey(owner);
+  if (!key || !Array.isArray(yearly)) return;
+  try {
+    localStorage.setItem(key, JSON.stringify({ engine: PERFORMANCE_ENGINE_VERSION, yearly, savedAt: new Date().toISOString() }));
+  } catch { /* 空間不夠或 storage 被關：下次照舊等線上算完 */ }
+}
+
 // 每年股票損益：portfolio-performance 回傳的 yearly（每個人各一份）；家庭頁把兩個人同一年的加起來。
 function yearlyTrendRows(scope) {
   const scopes = scope === 'family' ? ['husband', 'wife'] : [scope];
   const results = scopes.map(owner => portfolioPerformance.get(owner));
-  const pending = scopes.filter((owner, index) => !results[index]);
-  if (pending.length) {
-    for (const owner of pending) {
+  const live = results.map(result => (Array.isArray(result?.yearly) ? result.yearly : null));
+  for (const [index, owner] of scopes.entries()) {
+    if (!results[index]) {
       void ensurePortfolioPerformance(owner).then(() => { if (overviewView === 'yearly') render(); });
     }
-    return { state: 'loading' };
   }
-  if (results.some(result => result.status === 'error')) return { state: 'error' };
-  if (results.some(result => !Array.isArray(result.yearly))) return { state: 'engine' };
+  const yearlies = scopes.map((owner, index) => live[index] ?? readYearlyCache(owner));
+  const refreshing = scopes.some((owner, index) => !results[index]);
+  if (yearlies.some(yearly => !yearly)) {
+    if (refreshing) return { state: 'loading' };
+    if (results.some(result => result?.status === 'error')) return { state: 'error' };
+    return { state: 'engine' };
+  }
   const byYear = new Map();
-  for (const result of results) {
-    for (const row of result.yearly) {
+  for (const yearly of yearlies) {
+    for (const row of yearly) {
       const year = byYear.get(row.year) ?? { year: row.year, profit: 0, capital: 0, endDate: row.endDate };
       year.profit += toFiniteNumber(row.profit);
       year.capital += toFiniteNumber(row.capital);
@@ -328,7 +353,7 @@ function yearlyTrendRows(scope) {
   }
   const rows = [...byYear.values()].sort((a, b) => a.year - b.year)
     .map(row => ({ ...row, returnRate: row.capital > 0 ? row.profit / row.capital : null }));
-  return { state: 'ready', rows };
+  return { state: 'ready', rows, refreshing };
 }
 
 function yearlyBarLabel(row) {
@@ -343,7 +368,7 @@ function yearlyBarLabel(row) {
 function yearlyTrendChart(scope) {
   currentTrendSeries = [];
   const head = overviewHead(trendPercentToggle());
-  const { state, rows } = yearlyTrendRows(scope);
+  const { state, rows, refreshing } = yearlyTrendRows(scope);
   const message = {
     loading: '正在算每年的損益…',
     error: '暫時算不出來，稍後再試',
@@ -382,7 +407,7 @@ function yearlyTrendChart(scope) {
   }).join('');
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
   const ongoing = String(rows.at(-1).endDate).endsWith('-12-31') ? '' : `｜* 算到 ${chartFullDate(rows.at(-1).endDate)}`;
-  return `<section class="panel trend scopeTrend overviewCard" data-overview="yearly">${head}<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div><div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費；依每日收盤${ongoing}</p></section>`;
+  return `<section class="panel trend scopeTrend overviewCard" data-overview="yearly">${head}<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div><div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費；依每日收盤${ongoing}${refreshing ? '｜上次的結果，背景更新中…' : ''}</p></section>`;
 }
 
 function trendChart(rows, scope) {
@@ -862,7 +887,8 @@ async function applySession(nextSession) {
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const key = localStorage.key(index) ?? '';
       if (key.startsWith('ks-loan-month-summary|') || key.startsWith('ks:last-quote:')
-        || (key.startsWith(HOME_CACHE_PREFIX) && key !== homeCacheKey(nextUserId))) {
+        || (key.startsWith(HOME_CACHE_PREFIX) && key !== homeCacheKey(nextUserId))
+        || (key.startsWith(YEARLY_CACHE_PREFIX) && !key.startsWith(`${YEARLY_CACHE_PREFIX}${nextUserId}|`))) {
         localStorage.removeItem(key);
       }
     }
@@ -1012,6 +1038,7 @@ async function ensurePortfolioPerformance(ownerScope) {
       return false;
     }
     portfolioPerformance.set(ownerScope, data);
+    if (data.fnVersion === PERFORMANCE_ENGINE_VERSION) writeYearlyCache(ownerScope, data.yearly);
     return true;
   })().catch(() => {
     portfolioPerformance.set(ownerScope, { status: 'error', all: [], tw: [], us: [] });
