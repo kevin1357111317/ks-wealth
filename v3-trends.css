@@ -277,3 +277,10 @@ body::before{
 .trend svg .trendBarValue{fill:var(--color-text-muted,#8c95a5);font-weight:800}
 .trendYearlyEmpty{padding:42px 0;text-align:center;color:var(--color-text-muted,#8c95a5);font-size:13px}
 .trendYearlyNote{margin:4px 0 0;color:var(--color-text-muted,#8c95a5);font-size:10px;line-height:1.5}
+/* 趨勢／每年／分布合成一張卡（V3.53.0） */
+.overviewHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+.overviewTabs{flex:0 1 auto;min-width:0;margin:0}
+.overviewTabs button{min-height:36px;padding:0 12px;white-space:nowrap;font-size:13px;font-weight:800}
+.overviewActions{display:flex;align-items:center;gap:8px;flex:none}
+.overviewActions .trendToggle,.overviewActions .distributionToggle{min-height:36px}
+.overviewCaption{margin:10px 0 0;color:var(--color-text-muted,#8c95a5);font-size:12px;font-weight:700}

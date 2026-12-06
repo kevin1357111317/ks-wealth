@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.52.0';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.52.0';
-import { calculateUsd } from './usd-core.js?v=V3.52.0';
-import { calculateGold } from './gold-core.js?v=V3.52.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.52.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.52.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.52.0';
+} from './financial-core.js?v=V3.53.0';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.53.0';
+import { calculateUsd } from './usd-core.js?v=V3.53.0';
+import { calculateGold } from './gold-core.js?v=V3.53.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V3.53.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.53.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.53.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.52.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.52.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.52.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.52.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.52.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.52.0';
+} from './health-core.js?v=V3.53.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.53.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.53.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.53.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V3.53.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.53.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -194,8 +194,9 @@ let portfolioPerformancePeriod = 'ytd';
 const portfolioPerformanceBenchmark = { all: 'mixed', tw: '0050', us: 'VOO' };
 let openGroups = new Set();
 let trendMode = 'value';
-// 淨資產趨勢可以切成「每年股票損益」直方圖（屋主 2026-12-06）。% 鈕在直方圖裡切成年報酬率。
-let trendView = 'line';
+// 淨資產趨勢、每年股票損益、資產分布合成同一張卡，用上面的分頁切換（屋主 2026-12-06）。
+// % 鈕在趨勢與每年兩頁都有，每年那頁切成年報酬率；分布頁右上角是資產／負債切換。
+let overviewView = 'trend';
 const NET_WORTH_TREND_START = Object.freeze({
   family: '2026-09-18',
   wife: '2026-09-18',
@@ -292,9 +293,15 @@ function chartFullDate(value) {
   return `${year}/${Number(month)}/${Number(day)}`;
 }
 
-function trendToggles() {
-  return `<div class="trendToggles"><button class="trendToggle" data-trend-view>${trendView === 'line' ? '每年' : '趨勢'}</button><button class="trendToggle" data-trend-toggle>${trendMode === 'value' ? '%' : 'NT$'}</button></div>`;
+const OVERVIEW_VIEWS = [['trend', '趨勢'], ['yearly', '每年'], ['distribution', '分布']];
+
+function overviewHead(actions) {
+  const tabs = OVERVIEW_VIEWS.map(([view, label]) =>
+    `<button class="${overviewView === view ? 'on' : ''}" data-overview-view="${view}" aria-pressed="${overviewView === view}">${label}</button>`).join('');
+  return `<div class="overviewHead"><div class="seg overviewTabs" role="group" aria-label="切換淨資產趨勢、每年損益與資產分布">${tabs}</div><div class="overviewActions">${actions}</div></div>`;
 }
+
+const trendPercentToggle = () => `<button class="trendToggle" data-trend-toggle>${trendMode === 'value' ? '%' : 'NT$'}</button>`;
 
 // 每年股票損益：portfolio-performance 回傳的 yearly（每個人各一份）；家庭頁把兩個人同一年的加起來。
 function yearlyTrendRows(scope) {
@@ -303,7 +310,7 @@ function yearlyTrendRows(scope) {
   const pending = scopes.filter((owner, index) => !results[index]);
   if (pending.length) {
     for (const owner of pending) {
-      void ensurePortfolioPerformance(owner).then(() => { if (trendView === 'yearly') render(); });
+      void ensurePortfolioPerformance(owner).then(() => { if (overviewView === 'yearly') render(); });
     }
     return { state: 'loading' };
   }
@@ -335,7 +342,7 @@ function yearlyBarLabel(row) {
 
 function yearlyTrendChart(scope) {
   currentTrendSeries = [];
-  const head = `<div class="trendHead"><h2>每年股票損益</h2>${trendToggles()}</div>`;
+  const head = overviewHead(trendPercentToggle());
   const { state, rows } = yearlyTrendRows(scope);
   const message = {
     loading: '正在算每年的損益…',
@@ -343,7 +350,7 @@ function yearlyTrendChart(scope) {
     engine: '計算引擎還沒更新，暫時沒有每年的數字',
   }[state];
   if (message || !rows.length) {
-    return `<section class="panel trend scopeTrend">${head}<div class="trendYearlyEmpty" data-trend-yearly-state="${state}">${message ?? '還沒有股票紀錄'}</div></section>`;
+    return `<section class="panel trend scopeTrend overviewCard" data-overview="yearly">${head}<div class="trendYearlyEmpty" data-trend-yearly-state="${state}">${message ?? '還沒有股票紀錄'}</div></section>`;
   }
   const total = rows.reduce((sum, row) => sum + row.profit, 0);
   const tone = total > 0 ? 'up' : total < 0 ? 'down' : 'flat';
@@ -375,14 +382,16 @@ function yearlyTrendChart(scope) {
   }).join('');
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
   const ongoing = String(rows.at(-1).endDate).endsWith('-12-31') ? '' : `｜* 算到 ${chartFullDate(rows.at(-1).endDate)}`;
-  return `<section class="panel trend scopeTrend">${head}<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 累計</span></div><div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費；依每日收盤${ongoing}</p></section>`;
+  return `<section class="panel trend scopeTrend overviewCard" data-overview="yearly">${head}<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div><div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費；依每日收盤${ongoing}</p></section>`;
 }
 
 function trendChart(rows, scope) {
-  if (trendView === 'yearly' && scope) return yearlyTrendChart(scope);
+  if (overviewView === 'yearly' && scope) return yearlyTrendChart(scope);
   if (!rows.length) {
     currentTrendSeries = [];
-    return '';
+    return scope
+      ? `<section class="panel trend scopeTrend overviewCard" data-overview="trend">${overviewHead(trendPercentToggle())}<div class="trendYearlyEmpty">還沒有淨資產紀錄</div></section>`
+      : '';
   }
   const firstValue = toFiniteNumber(rows[0].total_twd);
   const lastValue = toFiniteNumber(rows.at(-1).total_twd);
@@ -430,7 +439,7 @@ function trendChart(rows, scope) {
     return `<line x1="${tickX}" y1="22" x2="${tickX}" y2="190" stroke="#252c39" stroke-width="1" stroke-dasharray="5 7"/><text x="${tickX}" y="222" text-anchor="middle" fill="#8d96a6" font-size="18">${chartDate(series[index].recorded_on)}</text>`;
   }).join('');
 
-  return `<section class="panel trend scopeTrend"><div class="trendHead"><h2>淨資產趨勢</h2>${scope ? trendToggles() : `<button class="trendToggle" data-trend-toggle>${trendMode === 'value' ? '%' : 'NT$'}</button>`}</div><div class="trendChange ${tone}"><b>${delta > 0 ? '+' : ''}${formatNumber(delta)}</b><span>${delta > 0 ? '+' : ''}${percent.toFixed(2)}%</span>${r2Label}</div><div class="trendPlot"><svg class="trendChart" data-trend-chart viewBox="0 0 680 236" aria-label="淨資產趨勢，點選折線可查看日期與金額">${axis}${dateTicks}${trendLine}<path d="${points}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/><g class="trendSelection" data-trend-selection hidden><line class="trendGuide" data-trend-guide y1="12" y2="190"/><circle class="trendDotHalo" data-trend-dot-halo r="12"/><circle class="trendDot" data-trend-dot r="6"/><g class="trendTooltip" data-trend-tooltip><rect class="trendTooltipBox" x="-105" y="0" width="210" height="56" rx="13"/><text class="trendTooltipDate" data-trend-tooltip-date x="0" y="20" text-anchor="middle"></text><text class="trendTooltipValue" data-trend-tooltip-value x="0" y="43" text-anchor="middle"></text></g></g></svg></div></section>`;
+  return `<section class="panel trend scopeTrend${scope ? ' overviewCard' : ''}"${scope ? ' data-overview="trend"' : ''}>${scope ? overviewHead(trendPercentToggle()) : `<div class="trendHead"><h2>淨資產趨勢</h2>${trendPercentToggle()}</div>`}<div class="trendChange ${tone}"><b>${delta > 0 ? '+' : ''}${formatNumber(delta)}</b><span>${delta > 0 ? '+' : ''}${percent.toFixed(2)}%</span>${r2Label}</div><div class="trendPlot"><svg class="trendChart" data-trend-chart viewBox="0 0 680 236" aria-label="淨資產趨勢，點選折線可查看日期與金額">${axis}${dateTicks}${trendLine}<path d="${points}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/><g class="trendSelection" data-trend-selection hidden><line class="trendGuide" data-trend-guide y1="12" y2="190"/><circle class="trendDotHalo" data-trend-dot-halo r="12"/><circle class="trendDot" data-trend-dot r="6"/><g class="trendTooltip" data-trend-tooltip><rect class="trendTooltipBox" x="-105" y="0" width="210" height="56" rx="13"/><text class="trendTooltipDate" data-trend-tooltip-date x="0" y="20" text-anchor="middle"></text><text class="trendTooltipValue" data-trend-tooltip-value x="0" y="43" text-anchor="middle"></text></g></g></svg></div></section>`;
 }
 
 function clearTrendPoint() {
@@ -1436,12 +1445,12 @@ function dashboard() {
   const distributionTotal = distributionKind === 'asset' ? family.totalAssets : family.totalLiabilities;
   const distributionTitle = distributionKind === 'asset' ? '家庭資產分布' : '家庭負債分布';
 
-  shell(`<section class="portfolioHero"><div class="heroLabel"><span>家庭淨資產</span><span>老公＋老婆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(family.netWorth)}</div><div class="miniStats"><div><span>家庭總資產</span><b>NT$ ${formatNumber(family.totalAssets)}</b></div><div><span>家庭總負債</span><b>NT$ ${formatNumber(family.totalLiabilities)}</b></div></div></section>${trendChart(familyTrendRows(family.netWorth), 'family')}${distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind)}${ownerDistribution}<nav class="analysisEntry familyEntry" aria-label="家庭功能"><button data-open-property aria-label="房子">房子</button></nav>`, '家庭');
+  shell(`<section class="portfolioHero"><div class="heroLabel"><span>家庭淨資產</span><span>老公＋老婆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(family.netWorth)}</div><div class="miniStats"><div><span>家庭總資產</span><b>NT$ ${formatNumber(family.totalAssets)}</b></div><div><span>家庭總負債</span><b>NT$ ${formatNumber(family.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(familyTrendRows(family.netWorth), 'family')}${ownerDistribution}<nav class="analysisEntry familyEntry" aria-label="家庭功能"><button data-open-property aria-label="房子">房子</button></nav>`, '家庭');
   // 房子帳是全家共用的，入口放在家庭頁最下面，不放在老公／老婆的分析入口裡（屋主 2026-11-04 指定）。
   root.querySelector('[data-open-property]').onclick = () => openAnalysis('property', 'husband');
 }
 
-function distributionPanel(rows, total, title, kind) {
+function distributionPanel(rows, total, title, kind, merged = false) {
   const groups = calculateAllocation(rows, total);
   let cursor = 0;
   const segments = groups.map(({ category, percent }) => {
@@ -1451,7 +1460,11 @@ function distributionPanel(rows, total, title, kind) {
   }).join(',') || '#dcebe6 0 100%';
   const centerLabel = kind === 'asset' ? '資產分布' : '負債分布';
   const targetLabel = kind === 'asset' ? '負債' : '資產';
-  return `<section class="panel distributionPanel"><div class="panelTitle"><div><h2>${title}</h2></div><div class="distributionActions"><span>${groups.length} 類</span><button class="distributionToggle" data-distribution-toggle>${targetLabel}</button></div></div><div class="allocation"><div class="donut" data-label="${centerLabel}" style="--segments:${segments}"></div><div class="legend">${groups.map(({ category, percent }) => `<div class="legendRow"><i style="background:${colors[category] || '#7e8798'}"></i><span>${escapeHtml(category)}</span><b>${percent.toFixed(1)}%</b></div>`).join('')}</div></div></section>`;
+  const actions = `<div class="distributionActions"><span>${groups.length} 類</span><button class="distributionToggle" data-distribution-toggle>${targetLabel}</button></div>`;
+  const head = merged
+    ? overviewHead(actions)
+    : `<div class="panelTitle"><div><h2>${title}</h2></div>${actions}</div>`;
+  return `<section class="panel distributionPanel${merged ? ' overviewCard' : ''}"${merged ? ' data-overview="distribution"' : ''}>${head}${merged ? `<p class="overviewCaption">${title}</p>` : ''}<div class="allocation"><div class="donut" data-label="${centerLabel}" style="--segments:${segments}"></div><div class="legend">${groups.map(({ category, percent }) => `<div class="legendRow"><i style="background:${colors[category] || '#7e8798'}"></i><span>${escapeHtml(category)}</span><b>${percent.toFixed(1)}%</b></div>`).join('')}</div></div></section>`;
 }
 
 function groupedCards(list, ownerScope, kind) {
@@ -2632,7 +2645,7 @@ function personPage(ownerScope) {
   const distributionRows = distributionKind === 'asset' ? totals.assets : totals.liabilities;
   const distributionTotal = distributionKind === 'asset' ? totals.totalAssets : totals.totalLiabilities;
   const distributionTitle = `${name}${distributionKind === 'asset' ? '資產' : '負債'}分布`;
-  shell(`<section class="portfolioHero"><div class="heroLabel"><span>${name}淨資產</span><span>${totals.assets.length + totals.liabilities.length} 筆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(totals.netWorth)}</div><div class="miniStats"><div><span>資產總額</span><b>NT$ ${formatNumber(totals.totalAssets)}</b></div><div><span>負債總額</span><b>NT$ ${formatNumber(totals.totalLiabilities)}</b></div></div></section>${trendChart(personalTrendRows(ownerScope, totals.netWorth), ownerScope)}${distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind)}${analysisEntry()}<div class="seg personSeg" id="personSeg"><button data-kind="asset" class="${kind === 'asset' ? 'on' : ''}">資產</button><button data-kind="liability" class="${kind === 'liability' ? 'on' : ''}">負債</button></div><div class="sectionHead"><span>${kind === 'asset' ? '投資與資產' : '貸款與負債'}</span><b>NT$ ${formatNumber(total)}</b></div><div class="categoryList">${list.length ? groupedCards(list, ownerScope, kind) : `<div class="empty"><div><b>目前沒有${kind === 'asset' ? '資產' : '負債'}資料</b><span>按右下角 ＋ 新增財務項目。</span></div></div>`}</div>`, name, true);
+  shell(`<section class="portfolioHero"><div class="heroLabel"><span>${name}淨資產</span><span>${totals.assets.length + totals.liabilities.length} 筆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(totals.netWorth)}</div><div class="miniStats"><div><span>資產總額</span><b>NT$ ${formatNumber(totals.totalAssets)}</b></div><div><span>負債總額</span><b>NT$ ${formatNumber(totals.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(personalTrendRows(ownerScope, totals.netWorth), ownerScope)}${analysisEntry()}<div class="seg personSeg" id="personSeg"><button data-kind="asset" class="${kind === 'asset' ? 'on' : ''}">資產</button><button data-kind="liability" class="${kind === 'liability' ? 'on' : ''}">負債</button></div><div class="sectionHead"><span>${kind === 'asset' ? '投資與資產' : '貸款與負債'}</span><b>NT$ ${formatNumber(total)}</b></div><div class="categoryList">${list.length ? groupedCards(list, ownerScope, kind) : `<div class="empty"><div><b>目前沒有${kind === 'asset' ? '資產' : '負債'}資料</b><span>按右下角 ＋ 新增財務項目。</span></div></div>`}</div>`, name, true);
 
   root.querySelector('#personSeg').onclick = event => {
     const button = event.target.closest('[data-kind]');
@@ -2955,8 +2968,9 @@ root.addEventListener('click', event => {
     render();
     return;
   }
-  if (event.target.closest('[data-trend-view]')) {
-    trendView = trendView === 'line' ? 'yearly' : 'line';
+  const overviewButton = event.target.closest('[data-overview-view]');
+  if (overviewButton) {
+    overviewView = overviewButton.dataset.overviewView;
     // 上次算失敗的話，切過來時重抓一次（不在 render 裡重試，免得失敗時無限重抓）
     for (const [owner, result] of portfolioPerformance) if (result?.status === 'error') portfolioPerformance.delete(owner);
     render();
