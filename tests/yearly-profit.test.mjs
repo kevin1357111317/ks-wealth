@@ -70,3 +70,39 @@ test('最後一張快照之後的金流先不算（市值還沒反映）', () =>
 test('沒有快照就回空陣列', () => {
   assert.deepEqual(yearlyProfit({ snapshots: [], flows: { '2026-01-02': { twTwd: 1 } } }), []);
 });
+
+test('匯差拆出來：美股台幣損益 − 美金損益 × 期末匯率', () => {
+  const usSnap = (date, usUsd, rate) => ({ date, twTwd: 0, usTwd: usUsd * rate, usUsd, flow: {} });
+  // 年初 1 萬美金 @31，年底 1.1 萬美金 @33：股價賺 1,000 美金 × 33，匯差是年初那 1 萬美金 × (33 − 31)
+  const [, y2026] = yearlyProfit({
+    snapshots: [usSnap('2025-12-31', 10_000, 31), usSnap('2026-03-31', 11_000, 33)],
+    flows: {},
+    fxHistory: [{ date: '2025-12-31', rate: 31 }, { date: '2026-03-31', rate: 33 }],
+  });
+  assert.equal(y2026.profit, 53_000);
+  assert.equal(y2026.currencyProfit, 20_000);
+  assert.equal(y2026.priceProfit, 33_000);
+});
+
+test('年中買進的美股：匯差只算買進那天到期末的匯率變動', () => {
+  const rows = yearlyProfit({
+    snapshots: [
+      { date: '2026-02-02', twTwd: 0, usTwd: 32_000, usUsd: 1_000, flow: {} },
+      { date: '2026-06-30', twTwd: 0, usTwd: 36_300, usUsd: 1_100, flow: {} },
+    ],
+    // 2/2 用 32 換成台幣買 1,000 美金的股票
+    flows: { '2026-02-02': { usTwd: 32_000, usUsd: 1_000 } },
+    fxHistory: [{ date: '2026-02-02', rate: 32 }, { date: '2026-06-30', rate: 33 }],
+  });
+  const [row] = rows;
+  assert.equal(row.profit, 4_300);
+  assert.equal(row.currencyProfit, 1_000);
+  assert.equal(row.priceProfit, 3_300);
+});
+
+test('只有台股的年份：匯差是 0，股價損益就是全部', () => {
+  const [row] = yearlyProfit({ snapshots: [snap('2023-12-29', 100_000), snap('2024-12-31', 120_000)], flows: {} })
+    .filter(item => item.year === 2024);
+  assert.equal(row.currencyProfit, 0);
+  assert.equal(row.priceProfit, 20_000);
+});

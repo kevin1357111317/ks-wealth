@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.53.1';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.53.1';
-import { calculateUsd } from './usd-core.js?v=V3.53.1';
-import { calculateGold } from './gold-core.js?v=V3.53.1';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.53.1';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.53.1';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.53.1';
+} from './financial-core.js?v=V3.54.0';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.54.0';
+import { calculateUsd } from './usd-core.js?v=V3.54.0';
+import { calculateGold } from './gold-core.js?v=V3.54.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V3.54.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.54.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.54.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.53.1';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.53.1';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.53.1';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.53.1';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.53.1';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.53.1';
+} from './health-core.js?v=V3.54.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.54.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.54.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.54.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V3.54.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.54.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -128,7 +128,7 @@ let fxRate = null;
 // 前端預期的 portfolio-performance 引擎版本，必須等於那支 Edge Function 的 FN_VERSION。
 // 只有真的改了 supabase/functions/portfolio-performance/ 才要動（兩邊改成當次的 APP_VERSION，
 // 再部署）；單純的前端改版不用重新部署它。tests/app-version.test.mjs 用原始碼指紋擋漏改。
-const PERFORMANCE_ENGINE_VERSION = 'V3.52.0';
+const PERFORMANCE_ENGINE_VERSION = 'V3.54.0';
 // 日圓存款的 JPY/TWD。只有 refresh-tw-quotes 算得出來（USD/TWD ÷ USD/JPY），
 // 前端從日圓那一列的 fx_rate_twd 讀回來，給編輯表單即時換算用。
 let jpyRate = null;
@@ -344,15 +344,20 @@ function yearlyTrendRows(scope) {
   const byYear = new Map();
   for (const yearly of yearlies) {
     for (const row of yearly) {
-      const year = byYear.get(row.year) ?? { year: row.year, profit: 0, capital: 0, endDate: row.endDate };
+      const year = byYear.get(row.year) ?? { year: row.year, profit: 0, currencyProfit: 0, capital: 0, endDate: row.endDate };
       year.profit += toFiniteNumber(row.profit);
+      year.currencyProfit += toFiniteNumber(row.currencyProfit);
       year.capital += toFiniteNumber(row.capital);
       if (row.endDate > year.endDate) year.endDate = row.endDate;
       byYear.set(row.year, year);
     }
   }
   const rows = [...byYear.values()].sort((a, b) => a.year - b.year)
-    .map(row => ({ ...row, returnRate: row.capital > 0 ? row.profit / row.capital : null }));
+    .map(row => ({
+      ...row,
+      priceProfit: row.profit - row.currencyProfit,
+      returnRate: row.capital > 0 ? row.profit / row.capital : null,
+    }));
   return { state: 'ready', rows, refreshing };
 }
 
@@ -379,9 +384,24 @@ function yearlyTrendChart(scope) {
   }
   const total = rows.reduce((sum, row) => sum + row.profit, 0);
   const tone = total > 0 ? 'up' : total < 0 ? 'down' : 'flat';
-  const values = rows.map(row => trendMode === 'percent' ? (row.returnRate ?? 0) * 100 : row.profit);
-  const rawHigh = Math.max(0, ...values);
-  const rawLow = Math.min(0, ...values);
+  const percentMode = trendMode === 'percent';
+  const values = rows.map(row => percentMode ? (row.returnRate ?? 0) * 100 : row.profit);
+  // 金額模式把每根拆成「股價」與「匯差」兩段；正的往上疊、負的往下疊（屋主 2026-12-09）。
+  // % 模式只畫總報酬率一段。
+  const segmentsOf = (row, index) => (percentMode
+    ? [{ kind: 'total', value: values[index] }]
+    : [{ kind: 'price', value: row.priceProfit }, { kind: 'fx', value: row.currencyProfit }])
+    .filter(segment => Math.abs(segment.value) > 0.5);
+  const stacks = rows.map((row, index) => {
+    const segments = segmentsOf(row, index);
+    return {
+      up: segments.filter(segment => segment.value > 0).reduce((sum, segment) => sum + segment.value, 0),
+      down: segments.filter(segment => segment.value < 0).reduce((sum, segment) => sum + segment.value, 0),
+      segments,
+    };
+  });
+  const rawHigh = Math.max(0, ...stacks.map(stack => stack.up));
+  const rawLow = Math.min(0, ...stacks.map(stack => stack.down));
   const padding = Math.max((rawHigh - rawLow) * 0.16, trendMode === 'percent' ? 1 : 100_000);
   const high = rawHigh > 0 ? rawHigh + padding : 0;
   const low = rawLow < 0 ? rawLow - padding : 0;
@@ -394,20 +414,35 @@ function yearlyTrendChart(scope) {
     return `<line x1="106" y1="${axisY}" x2="664" y2="${axisY}" stroke="#293143" stroke-width="1"/><text x="4" y="${axisY + 6}" fill="#8d96a6" font-size="19">${chartAxisFormat(value)}</text>`;
   }).join('');
   const zeroY = y(0);
+  const FX_COLOR = '#f0b467';
   const bars = rows.map((row, index) => {
     const value = values[index];
     const center = 112 + slot * (index + 0.5);
-    const top = Math.min(y(value), zeroY);
-    const height = Math.max(1.5, Math.abs(y(value) - zeroY));
-    const color = value > 0 ? '#ff7f91' : value < 0 ? '#72d7a7' : '#8c95a5';
-    const labelY = value >= 0 ? top - 7 : top + height + 18;
+    const { segments, up, down } = stacks[index];
+    let upCursor = 0;
+    let downCursor = 0;
+    const rects = segments.map(segment => {
+      const from = segment.value > 0 ? upCursor : downCursor;
+      const to = from + segment.value;
+      if (segment.value > 0) upCursor = to; else downCursor = to;
+      const top = Math.min(y(from), y(to));
+      const height = Math.max(1.5, Math.abs(y(to) - y(from)));
+      const color = segment.kind === 'fx' ? FX_COLOR : segment.value > 0 ? '#ff7f91' : '#72d7a7';
+      const className = segment.kind === 'fx' ? 'trendBarFx' : 'trendBarPrice';
+      return `<rect class="${className}" data-value="${Math.round(segment.value)}" x="${center - barWidth / 2}" y="${top}" width="${barWidth}" height="${height}" rx="4" fill="${color}"/>`;
+    }).join('') || `<rect class="trendBarPrice" data-value="0" x="${center - barWidth / 2}" y="${zeroY - 0.75}" width="${barWidth}" height="1.5" fill="#8c95a5"/>`;
+    const labelY = value >= 0 ? y(up) - 7 : y(down) + 18;
     const year = row.year === Number(String(row.endDate).slice(0, 4)) && !String(row.endDate).endsWith('-12-31')
       ? `${row.year}*` : String(row.year);
-    return `<g class="trendBar" data-trend-bar="${row.year}"><rect x="${center - barWidth / 2}" y="${top}" width="${barWidth}" height="${height}" rx="6" fill="${color}"/><text class="trendBarValue" x="${center}" y="${labelY}" text-anchor="middle" font-size="16">${yearlyBarLabel(row)}</text><text x="${center}" y="222" text-anchor="middle" fill="#8d96a6" font-size="18">${year}</text></g>`;
+    return `<g class="trendBar" data-trend-bar="${row.year}">${rects}<text class="trendBarValue" x="${center}" y="${labelY}" text-anchor="middle" font-size="16">${yearlyBarLabel(row)}</text><text x="${center}" y="222" text-anchor="middle" fill="#8d96a6" font-size="18">${year}</text></g>`;
   }).join('');
+  const totalFx = rows.reduce((sum, row) => sum + row.currencyProfit, 0);
+  const signedMoney = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
+  const legend = percentMode ? ''
+    : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span><small>其中匯差 ${signedMoney(totalFx)}</small></div>`;
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
   const ongoing = String(rows.at(-1).endDate).endsWith('-12-31') ? '' : `｜* 算到 ${chartFullDate(rows.at(-1).endDate)}`;
-  return `<section class="panel trend scopeTrend overviewCard" data-overview="yearly">${head}<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div><div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費；依每日收盤${ongoing}${refreshing ? '｜上次的結果，背景更新中…' : ''}</p></section>`;
+  return `<section class="panel trend scopeTrend overviewCard" data-overview="yearly">${head}<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費。匯差 = 美股台幣損益 − 美金損益 × 年底匯率，其餘算股價；依每日收盤${ongoing}${refreshing ? '｜上次的結果，背景更新中…' : ''}</p></section>`;
 }
 
 function trendChart(rows, scope) {

@@ -389,52 +389,69 @@ export { summarizePerformance };
 // 費用、股息是流出），所以匯差、手續費、股息全部落在損益裡，跟手算「今年賺多少」同一套口徑。
 // 報酬率用 Modified Dietz：分母 = 年初市值 + Σ 淨投入 × 當年剩下的時間比例。
 //
+// 匯差拆出來（屋主 2026-12-09）：美股部位的台幣損益 − 美股美金損益 × 期末匯率 = 匯率造成的那一段
+// （currencyProfit），其餘是股價（priceProfit）。總額不變，只是把「台幣財富多了多少」拆成
+// 「選股賺的」與「台幣貶值送的」，跟績效歸因的做法一樣。期末匯率取 fxHistory 期末當天或之前最近一筆。
+//
 // 快照只在「有持股而且算得出市值」的日子產生，所以整年最後兩週一張快照都沒有，代表年底
 // 已經全部出清，年底市值是 0，而不是沿用更早那一天的市值。（台股、美股十二月下旬都有開盤，
 // 只要還有持股，最後兩週一定有快照。）
 const EMPTY_GAP_DAYS = 14;
 const dayNumber = date => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
-export function yearlyProfit({ snapshots, flows }) {
+export function yearlyProfit({ snapshots, flows, fxHistory }) {
   const rows = (snapshots ?? []).filter(row => row?.date);
   if (!rows.length) return [];
-  const value = row => n(row.twTwd) + n(row.usTwd);
+  const value = row => n(row?.twTwd) + n(row?.usTwd);
   const lastDate = rows.at(-1).date;
   const lastYear = Number(lastDate.slice(0, 4));
   const flowRows = Object.entries(flows ?? {})
-    .map(([date, flow]) => ({ date, amount: n(flow?.twTwd) + n(flow?.usTwd) }))
-    .filter(row => row.amount && row.date <= lastDate)
+    .map(([date, flow]) => ({ date, amount: n(flow?.twTwd) + n(flow?.usTwd), usTwd: n(flow?.usTwd), usUsd: n(flow?.usUsd) }))
+    .filter(row => (row.amount || row.usUsd) && row.date <= lastDate)
     .sort((a, b) => a.date.localeCompare(b.date));
   const firstYear = Math.min(Number(rows[0].date.slice(0, 4)), Number(flowRows[0]?.date.slice(0, 4) ?? lastYear));
 
-  const valueAt = date => {
+  // 那一天的快照；年底全部出清（最後兩週沒有快照）就當作沒有部位。
+  const snapshotAt = date => {
     let hit = null;
     for (const row of rows) {
       if (row.date > date) break;
       hit = row;
     }
-    if (!hit) return 0;
-    if (date >= lastDate) return value(hit);
-    return dayNumber(date) - dayNumber(hit.date) > EMPTY_GAP_DAYS ? 0 : value(hit);
+    if (!hit) return null;
+    if (date >= lastDate) return hit;
+    return dayNumber(date) - dayNumber(hit.date) > EMPTY_GAP_DAYS ? null : hit;
   };
+  const fxAt = (date, snapshot) => latestOnOrBefore(fxHistory, date, 'rate')
+    ?? (n(snapshot?.usUsd) > 0 ? n(snapshot.usTwd) / n(snapshot.usUsd) : 0);
 
   const result = [];
   for (let year = firstYear; year <= lastYear; year += 1) {
     const periodStart = `${year - 1}-12-31`;
     const periodEnd = year === lastYear ? lastDate : `${year}-12-31`;
-    const startValue = valueAt(periodStart);
-    const endValue = year === lastYear ? value(rows.at(-1)) : valueAt(periodEnd);
+    const start = snapshotAt(periodStart);
+    const end = year === lastYear ? rows.at(-1) : snapshotAt(periodEnd);
+    const startValue = value(start);
+    const endValue = value(end);
     const span = Math.max(1, dayNumber(periodEnd) - dayNumber(periodStart));
     let netFlow = 0;
     let weighted = 0;
+    let usFlowTwd = 0;
+    let usFlowUsd = 0;
     for (const row of flowRows) {
       if (row.date <= periodStart || row.date > periodEnd) continue;
       netFlow += row.amount;
       weighted += row.amount * (dayNumber(periodEnd) - dayNumber(row.date)) / span;
+      usFlowTwd += row.usTwd;
+      usFlowUsd += row.usUsd;
     }
     if (!startValue && !endValue && !netFlow) continue;
     const capital = startValue + weighted;
     const profit = endValue - startValue - netFlow;
+    const usProfitTwd = n(end?.usTwd) - n(start?.usTwd) - usFlowTwd;
+    const usProfitUsd = n(end?.usUsd) - n(start?.usUsd) - usFlowUsd;
+    const hasUs = n(start?.usUsd) || n(end?.usUsd) || usFlowUsd;
+    const currencyProfit = hasUs ? usProfitTwd - usProfitUsd * fxAt(periodEnd, end) : 0;
     result.push({
       year,
       endDate: periodEnd,
@@ -442,6 +459,8 @@ export function yearlyProfit({ snapshots, flows }) {
       endValue,
       netFlow,
       profit,
+      priceProfit: profit - currencyProfit,
+      currencyProfit,
       capital,
       returnRate: capital > 0 ? profit / capital : null,
     });

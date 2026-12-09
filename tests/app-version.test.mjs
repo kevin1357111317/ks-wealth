@@ -58,7 +58,7 @@ test('正式版號只允許 legacy V3P26 或 SemVer', async () => {
 // 現在改成：引擎版本只在引擎原始碼真的變動時才升。下面的指紋是三個檔案（去掉 FN_VERSION 那行）
 // 的 sha256 —— 改了程式碼卻沒升版號，這裡會紅；升了版號就要部署，前端的
 // PERFORMANCE_ENGINE_VERSION 也要一起改，畫面才不會一直亮「引擎停在舊版」。
-const ENGINE = { version: 'V3.52.0', sha256: '027ca9d20ebdc8268a09ac864610afb1ae51f08fd91e2718c0a43ee33b6d8ef4' };
+const ENGINE = { version: 'V3.54.0', sha256: '4dc3b94b55c4765e90e6fb4e0e6179710e130ebf2076f98fe9111ac8f1ad5923' };
 
 test('portfolio-performance：引擎版本、前端預期版本、原始碼指紋三者一致', async () => {
   const { createHash } = await import('node:crypto');
