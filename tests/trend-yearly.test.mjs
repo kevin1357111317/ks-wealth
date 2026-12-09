@@ -27,8 +27,8 @@ const skip = !chromium ? 'playwright 未安裝'
 
 const YEARLY = [
   { year: 2022, endDate: '2022-12-31', startValue: 2_944_799, endValue: 2_358_502, netFlow: 81_918, profit: -668_215, capital: 2_990_000, returnRate: -0.2235 },
-  { year: 2025, endDate: '2025-12-31', startValue: 4_036_812, endValue: 13_848_044, netFlow: 6_587_227, profit: 3_224_005, capital: 7_330_000, returnRate: 0.4398 },
-  { year: 2026, endDate: '2026-12-04', startValue: 13_848_044, endValue: 31_426_572, netFlow: 13_871_970, profit: 3_706_558, capital: 20_260_000, returnRate: 0.1829 },
+  { year: 2025, endDate: '2025-12-31', startValue: 4_036_812, endValue: 13_848_044, netFlow: 6_587_227, profit: 3_224_005, priceProfit: 3_376_067, currencyProfit: -152_062, capital: 7_330_000, returnRate: 0.4398 },
+  { year: 2026, endDate: '2026-12-04', startValue: 13_848_044, endValue: 31_426_572, netFlow: 13_871_970, profit: 3_706_558, priceProfit: 2_874_543, currencyProfit: 832_015, capital: 20_260_000, returnRate: 0.1829 },
 ];
 
 test('淨資產趨勢切成每年直方圖：金額、%、家庭加總、切回折線', { skip }, async t => {
@@ -73,12 +73,26 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   // 合計 = 三年加總
   assert.match(await page.textContent('.scopeTrend .trendChange b'), /^\+6,262,348$/);
   // 賺是紅、賠是綠，賠的那根在零線下面
-  const fill = year => page.$eval(`[data-trend-bar="${year}"] rect`, node => node.getAttribute('fill'));
+  const fill = year => page.$eval(`[data-trend-bar="${year}"] .trendBarPrice`, node => node.getAttribute('fill'));
   assert.equal(await fill(2025), '#ff7f91');
   assert.equal(await fill(2022), '#72d7a7');
+  // 每根拆成股價與匯差兩段（屋主 2026-12-09）：2026 匯差 +83 萬疊在股價上面，2025 匯差 −15 萬往下
+  const segment = (year, kind) => page.$eval(`[data-trend-bar="${year}"] .${kind}`, node => Number(node.dataset.value));
+  assert.equal(await segment(2026, 'trendBarPrice'), 2_874_543);
+  assert.equal(await segment(2026, 'trendBarFx'), 832_015);
+  assert.equal(await segment(2025, 'trendBarFx'), -152_062);
+  assert.equal(await page.locator('[data-trend-bar="2022"] .trendBarFx').count(), 0, '只有台股的年份沒有匯差那段');
+  const box = async (year, kind) => page.$eval(`[data-trend-bar="${year}"] .${kind}`, node => ({ y: Number(node.getAttribute('y')), h: Number(node.getAttribute('height')) }));
+  const price2026 = await box(2026, 'trendBarPrice');
+  const fx2026 = await box(2026, 'trendBarFx');
+  assert.ok(Math.abs(fx2026.y + fx2026.h - price2026.y) < 0.01, '匯差疊在股價正上方');
+  assert.match(await page.textContent('.trendYearlyLegend'), /股價.*匯差.*其中匯差 \+679,953/);
 
   await page.click('[data-trend-toggle]');
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+44.0%');
+  // % 模式只畫總報酬率一段，不拆
+  assert.equal(await page.locator('.trendBarFx').count(), 0);
+  assert.equal(await page.locator('.trendYearlyLegend').count(), 0);
 
   // 家庭頁：兩個人同一年加起來（假資料兩個人一樣，所以剛好兩倍）
   await page.click('[data-trend-toggle]');
