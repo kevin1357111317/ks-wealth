@@ -116,7 +116,7 @@ test('先顯示上次的首頁再更新', { skip }, async t => {
     assert.match(await page.textContent('#root'), /NT\$ 12,345/);
     assert.match(await statusText(page), /上次的資料/);
 
-    await page.click('#add');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForTimeout(200);
     assert.equal(await page.$('.backdrop'), null, '快取期間不能打開編輯表單');
     assert.match(await statusText(page), /還在同步/);
@@ -125,7 +125,7 @@ test('先顯示上次的首頁再更新', { skip }, async t => {
     await page.waitForFunction(() => !document.querySelector('#root')?.textContent.includes('12,345'),
       null, { timeout: 10_000 });
     assert.doesNotMatch(await statusText(page), /上次的資料|還在同步/);
-    await page.click('#add');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('.backdrop', { timeout: 5_000 });
     await page.close();
   });

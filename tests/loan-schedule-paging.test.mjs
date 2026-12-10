@@ -96,7 +96,7 @@ db.loan_schedule.push(...${JSON.stringify(mortgage)});`;
   await page.goto(`${base}/index.html`);
   await page.waitForSelector('[data-tab]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.waitForSelector('.fab');
+  await page.waitForSelector('[data-add-ready]');
   await page.click('[data-open-loans]');
   await page.waitForSelector('.loanCard');
 

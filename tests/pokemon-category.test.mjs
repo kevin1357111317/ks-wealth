@@ -57,6 +57,8 @@ ${item('pika', '寶可夢卡牌', 'Pikachu', 3500, { average_cost: 9500, native_
   await page.click('[data-tab="husband"]');
   await page.waitForSelector('.categoryHead');
 
+  // 畫面上不再有任何新增按鈕（屋主 2026-12-10：資料都請 Claude 直接寫進資料庫）
+  assert.equal(await page.locator('.fab, #add').count(), 0);
   const groups = await page.$$eval('.categoryHead span', nodes => nodes.map(node => node.textContent.trim()));
   assert.deepEqual(groups, ['保險', '寶可夢卡牌', '其他']);
   // 資產分布跟淨資產趨勢合成同一張卡（V3.53.0），要先切到「分布」分頁才看得到圓餅
@@ -79,7 +81,7 @@ ${item('pika', '寶可夢卡牌', 'Pikachu', 3500, { average_cost: 9500, native_
   assert.equal(await page.$eval('.itemCard[data-id="pika"] .cardProfit', node => node.classList.contains('down')), true, '賠是綠色');
   assert.equal(await page.locator('.itemCard[data-id="cards"] .cardProfit').count(), 0, '沒填成本就不顯示損益，不當成 0');
 
-  // 表單填成本，存回 average_cost
+  // 表單填成本，存回 average_cost（編輯既有項目還是同一張表單）
   await page.click('.itemCard[data-id="cards"]');
   await page.waitForSelector('#editform');
   assert.equal(await page.isVisible('#costBox'), true, '寶可夢卡牌才有成本欄');
