@@ -171,7 +171,7 @@ db.property_expenses.push(
   await page.waitForSelector('.propertyTx[data-property-expense="3"]');
 
   // 新增：選了既有分類就預填項目與付款人
-  await page.click('#add');
+  await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
   await page.waitForSelector('#propertyForm');
   await page.fill('#propertyCategory', '水費');
   await page.dispatchEvent('#propertyCategory', 'change');
@@ -212,7 +212,7 @@ db.property_expenses.push(
   // 比較：每一間都列出來，沒有＋
   await page.click('.propertySeg button[data-property-view="compare"]');
   assert.equal(await page.locator('.propertyFacts').count(), 3);
-  assert.equal(await page.locator('#add').count(), 0);
+  assert.equal(await page.locator('[data-add-ready]').count(), 0);
 
   // 版面不能橫向捲動
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

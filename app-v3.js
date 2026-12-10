@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.54.1';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.54.1';
-import { calculateUsd } from './usd-core.js?v=V3.54.1';
-import { calculateGold } from './gold-core.js?v=V3.54.1';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.54.1';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.54.1';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.54.1';
+} from './financial-core.js?v=V3.54.2';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.54.2';
+import { calculateUsd } from './usd-core.js?v=V3.54.2';
+import { calculateGold } from './gold-core.js?v=V3.54.2';
+import { calculateLoanCashflow } from './loan-core.js?v=V3.54.2';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.54.2';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.54.2';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.54.1';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.54.1';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.54.1';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.54.1';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.54.1';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.54.1';
+} from './health-core.js?v=V3.54.2';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.54.2';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.54.2';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.54.2';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V3.54.2';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.54.2';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -1464,9 +1464,17 @@ function setNonBlockingStatus(message, tone = 'error') {
 
 // Rendering ------------------------------------------------------------------
 
+// 新增按鈕全部拿掉（屋主 2026-12-10：資料都是請 Claude 直接寫進資料庫，畫面上不需要 ＋）。
+// 新增表單本身留著 —— 編輯既有項目也是同一張表單 —— 只是沒有按鈕打開。各頁把「新增」要做的事
+// 放在 currentAddAction；showAdd 只在 main 上留一個看不見的 data-add-ready 標記，測試靠
+// ks:add 事件打開新增表單，不會出現在畫面上。
+let currentAddAction = null;
+document.addEventListener('ks:add', () => currentAddAction?.());
+
 function shell(body, title, showAdd = false) {
+  currentAddAction = null;
   root.className = 'app';
-  root.innerHTML = `<header class="topbar"><div class="brand"><div class="logo">KS</div><div><h1>${title}</h1></div></div><div class="headActions"><button class="iconBtn" id="mask" title="隱藏金額">${masked ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.86 21.86 0 0 1 5.06-6.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.86 21.86 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>' : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="iconBtn avatar" id="logout" title="登出">${escapeHtml(String(session.user.user_metadata?.display_name || session.user.email || 'KS').slice(0, 2))}</button></div></header><div class="status ${quoteStatus}"><i></i><span data-status-text>${quoteStatusCopy()}</span><button id="reload" ${quoteStatus === 'updating' ? 'disabled' : ''}>${quoteStatus === 'updating' ? '更新中' : '更新行情'}</button></div><main class="content">${body}</main>${showAdd ? '<button class="fab" id="add" aria-label="新增財務項目">＋</button>' : ''}<nav class="bottomNav">${tabs.map(item => `<button data-tab="${item[0]}" class="${tab === item[0] ? 'on' : ''}" aria-label="${item[2]}"><span>${item[1]}</span></button>`).join('')}</nav>`;
+  root.innerHTML = `<header class="topbar"><div class="brand"><div class="logo">KS</div><div><h1>${title}</h1></div></div><div class="headActions"><button class="iconBtn" id="mask" title="隱藏金額">${masked ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.86 21.86 0 0 1 5.06-6.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.86 21.86 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>' : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="iconBtn avatar" id="logout" title="登出">${escapeHtml(String(session.user.user_metadata?.display_name || session.user.email || 'KS').slice(0, 2))}</button></div></header><div class="status ${quoteStatus}"><i></i><span data-status-text>${quoteStatusCopy()}</span><button id="reload" ${quoteStatus === 'updating' ? 'disabled' : ''}>${quoteStatus === 'updating' ? '更新中' : '更新行情'}</button></div><main class="content"${showAdd ? ' data-add-ready' : ''}>${body}</main><nav class="bottomNav">${tabs.map(item => `<button data-tab="${item[0]}" class="${tab === item[0] ? 'on' : ''}" aria-label="${item[2]}"><span>${item[1]}</span></button>`).join('')}</nav>`;
 
   bindTrendChart(root.querySelector('[data-trend-chart]'));
   root.querySelector('#logout').onclick = () => sb.auth.signOut();
@@ -2449,9 +2457,9 @@ function usdPage() {
   const model = ownerUsdModel(analysisOwner);
   const tone = value => value >= 0 ? 'up' : 'down';
   const rows = [...model.rows].reverse();
-  shell(`<div class="portfolioView"><div class="portfolioSummary"><div class="portfolioMetric"><span>目前美元部位</span><b>US$ ${usdFormat(model.balance)}</b><small>剩餘成本 NT$ ${formatNumber(model.remainingCostTwd)}</small></div><div class="portfolioMetric"><span>目前台幣市值</span><b>NT$ ${formatNumber(model.marketValueTwd)}</b><small>目前匯率 ${rateFormat(model.currentRate)}</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>NT$ ${formatNumber(model.netInvestedTwd)}</b><small>買進－賣出</small></div><div class="portfolioMetric"><span>平均換匯匯率</span><b>${rateFormat(model.averageCost)}</b><small>${usdRateGapCopy(model.currentRate, model.averageCost)}</small></div><div class="portfolioMetric"><span>已實現匯兌損益</span><b class="${tone(model.realizedTwd)}">NT$ ${formatNumber(model.realizedTwd)}</b><small>賣出時認列</small></div><div class="portfolioMetric"><span>未實現匯兌損益</span><b class="${tone(model.unrealizedTwd)}">NT$ ${formatNumber(model.unrealizedTwd)}</b><small>市值－剩餘成本</small></div><div class="portfolioMetric"><span>總匯兌損益</span><b class="${tone(model.totalProfitTwd)}">NT$ ${formatNumber(model.totalProfitTwd)}</b><small>已實現＋未實現</small></div><div class="portfolioMetric"><span>年化報酬率</span><b>${formatPercent(model.xirr)}</b><small>計入每筆買賣的時點</small></div></div><div class="sectionHead"><span>交易紀錄${model.firstTradeDate ? ` · 自 ${escapeHtml(model.firstTradeDate)}` : ''}</span><b>${model.transactions} 筆</b></div><div class="portfolioTxList">${rows.length ? rows.map(usdTransactionRow).join('') : '<div class="portfolioEmpty">還沒有美金交易，按右下角 ＋ 記第一筆。</div>'}</div></div>`, `${ownerName(analysisOwner)}美金分析`, true);
+  shell(`<div class="portfolioView"><div class="portfolioSummary"><div class="portfolioMetric"><span>目前美元部位</span><b>US$ ${usdFormat(model.balance)}</b><small>剩餘成本 NT$ ${formatNumber(model.remainingCostTwd)}</small></div><div class="portfolioMetric"><span>目前台幣市值</span><b>NT$ ${formatNumber(model.marketValueTwd)}</b><small>目前匯率 ${rateFormat(model.currentRate)}</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>NT$ ${formatNumber(model.netInvestedTwd)}</b><small>買進－賣出</small></div><div class="portfolioMetric"><span>平均換匯匯率</span><b>${rateFormat(model.averageCost)}</b><small>${usdRateGapCopy(model.currentRate, model.averageCost)}</small></div><div class="portfolioMetric"><span>已實現匯兌損益</span><b class="${tone(model.realizedTwd)}">NT$ ${formatNumber(model.realizedTwd)}</b><small>賣出時認列</small></div><div class="portfolioMetric"><span>未實現匯兌損益</span><b class="${tone(model.unrealizedTwd)}">NT$ ${formatNumber(model.unrealizedTwd)}</b><small>市值－剩餘成本</small></div><div class="portfolioMetric"><span>總匯兌損益</span><b class="${tone(model.totalProfitTwd)}">NT$ ${formatNumber(model.totalProfitTwd)}</b><small>已實現＋未實現</small></div><div class="portfolioMetric"><span>年化報酬率</span><b>${formatPercent(model.xirr)}</b><small>計入每筆買賣的時點</small></div></div><div class="sectionHead"><span>交易紀錄${model.firstTradeDate ? ` · 自 ${escapeHtml(model.firstTradeDate)}` : ''}</span><b>${model.transactions} 筆</b></div><div class="portfolioTxList">${rows.length ? rows.map(usdTransactionRow).join('') : '<div class="portfolioEmpty">還沒有美金交易。</div>'}</div></div>`, `${ownerName(analysisOwner)}美金分析`, true);
 
-  root.querySelector('#add').onclick = () => editUsdTransaction();
+  currentAddAction = () => editUsdTransaction();
   root.querySelectorAll('[data-delete-usd-tx]').forEach(button => { button.onclick = async () => {
     if (!confirm('確定刪除這筆美金交易？')) return;
     button.disabled = true;
@@ -2501,7 +2509,7 @@ function propertyLedgerView(property) {
     const open = openPropertyGroups.has(key);
     return `<section class="categoryGroup ${open ? 'open' : ''}"><button class="categoryHead" data-property-group="${escapeHtml(key)}"><div><span>${escapeHtml(group.category)}</span><small>${group.rows.length} 筆${group.lastDate ? ` · 最近 ${escapeHtml(group.lastDate)}` : ''}</small></div><div class="categoryTotal"><b>${group.total > 0 ? `+NT$ ${formatNumber(group.total)}` : spentFormat(group.total)}</b><i>⌄</i></div></button>${open ? `<div class="categoryItems propertyItems">${group.rows.map(propertyExpenseRow).join('')}</div>` : ''}</section>`;
   }).join('');
-  return `<div class="portfolioSummary"><div class="portfolioMetric"><span>累計支出</span><b>${spentFormat(model.net)}</b><small>${model.count} 筆${model.firstDate ? ` · 自 ${escapeHtml(model.firstDate)}` : ''}</small></div><div class="portfolioMetric"><span>購屋</span><b>${spentFormat(model.buckets.purchase)}</b><small>房價、代書、驗屋</small></div><div class="portfolioMetric"><span>裝潢家具家電</span><b>${spentFormat(model.buckets.furnish)}</b><small>裝潢、傢俱、冷氣、家電</small></div><div class="portfolioMetric"><span>近 12 個月持有成本</span><b>${spentFormat(model.recentHolding)}</b><small>月均 ${spentFormat(model.recentHoldingMonthly)}</small></div></div>${propertyFactsCard(property)}${payers}<div class="sectionHead"><span>款項明細</span><b>${model.categories.length} 類 · ${model.count} 筆</b></div><div class="categoryList propertyGroups">${groups || '<div class="portfolioEmpty">還沒有款項，按右下角 ＋ 記第一筆。</div>'}</div>`;
+  return `<div class="portfolioSummary"><div class="portfolioMetric"><span>累計支出</span><b>${spentFormat(model.net)}</b><small>${model.count} 筆${model.firstDate ? ` · 自 ${escapeHtml(model.firstDate)}` : ''}</small></div><div class="portfolioMetric"><span>購屋</span><b>${spentFormat(model.buckets.purchase)}</b><small>房價、代書、驗屋</small></div><div class="portfolioMetric"><span>裝潢家具家電</span><b>${spentFormat(model.buckets.furnish)}</b><small>裝潢、傢俱、冷氣、家電</small></div><div class="portfolioMetric"><span>近 12 個月持有成本</span><b>${spentFormat(model.recentHolding)}</b><small>月均 ${spentFormat(model.recentHoldingMonthly)}</small></div></div>${propertyFactsCard(property)}${payers}<div class="sectionHead"><span>款項明細</span><b>${model.categories.length} 類 · ${model.count} 筆</b></div><div class="categoryList propertyGroups">${groups || '<div class="portfolioEmpty">還沒有款項。</div>'}</div>`;
 }
 
 function propertyPage() {
@@ -2529,7 +2537,7 @@ function propertyPage() {
     render();
   };
   if (!current) return;
-  root.querySelector('#add').onclick = () => editPropertyExpense(null, current);
+  currentAddAction = () => editPropertyExpense(null, current);
   root.querySelector('.propertyGroups').onclick = event => {
     const group = event.target.closest('[data-property-group]');
     if (group) {
@@ -2706,7 +2714,7 @@ function personPage(ownerScope) {
   const distributionRows = distributionKind === 'asset' ? totals.assets : totals.liabilities;
   const distributionTotal = distributionKind === 'asset' ? totals.totalAssets : totals.totalLiabilities;
   const distributionTitle = `${name}${distributionKind === 'asset' ? '資產' : '負債'}分布`;
-  shell(`<section class="portfolioHero"><div class="heroLabel"><span>${name}淨資產</span><span>${totals.assets.length + totals.liabilities.length} 筆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(totals.netWorth)}</div><div class="miniStats"><div><span>資產總額</span><b>NT$ ${formatNumber(totals.totalAssets)}</b></div><div><span>負債總額</span><b>NT$ ${formatNumber(totals.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(personalTrendRows(ownerScope, totals.netWorth), ownerScope)}${analysisEntry()}<div class="seg personSeg" id="personSeg"><button data-kind="asset" class="${kind === 'asset' ? 'on' : ''}">資產</button><button data-kind="liability" class="${kind === 'liability' ? 'on' : ''}">負債</button></div><div class="sectionHead"><span>${kind === 'asset' ? '投資與資產' : '貸款與負債'}</span><b>NT$ ${formatNumber(total)}</b></div><div class="categoryList">${list.length ? groupedCards(list, ownerScope, kind) : `<div class="empty"><div><b>目前沒有${kind === 'asset' ? '資產' : '負債'}資料</b><span>按右下角 ＋ 新增財務項目。</span></div></div>`}</div>`, name, true);
+  shell(`<section class="portfolioHero"><div class="heroLabel"><span>${name}淨資產</span><span>${totals.assets.length + totals.liabilities.length} 筆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(totals.netWorth)}</div><div class="miniStats"><div><span>資產總額</span><b>NT$ ${formatNumber(totals.totalAssets)}</b></div><div><span>負債總額</span><b>NT$ ${formatNumber(totals.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(personalTrendRows(ownerScope, totals.netWorth), ownerScope)}${analysisEntry()}<div class="seg personSeg" id="personSeg"><button data-kind="asset" class="${kind === 'asset' ? 'on' : ''}">資產</button><button data-kind="liability" class="${kind === 'liability' ? 'on' : ''}">負債</button></div><div class="sectionHead"><span>${kind === 'asset' ? '投資與資產' : '貸款與負債'}</span><b>NT$ ${formatNumber(total)}</b></div><div class="categoryList">${list.length ? groupedCards(list, ownerScope, kind) : `<div class="empty"><div><b>目前沒有${kind === 'asset' ? '資產' : '負債'}資料</b></div></div>`}</div>`, name, true);
 
   root.querySelector('#personSeg').onclick = event => {
     const button = event.target.closest('[data-kind]');
@@ -2714,7 +2722,7 @@ function personPage(ownerScope) {
     pageKind[ownerScope] = button.dataset.kind;
     render();
   };
-  root.querySelector('#add').onclick = () => void editItem(null, ownerScope, kind);
+  currentAddAction = () => void editItem(null, ownerScope, kind);
   const portfolioButton = root.querySelector('[data-open-portfolio]');
   if (portfolioButton) portfolioButton.onclick = () => openAnalysis('stocks', ownerScope);
   const usdButton = root.querySelector('[data-open-usd]');

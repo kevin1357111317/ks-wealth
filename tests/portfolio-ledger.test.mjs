@@ -72,10 +72,10 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   await page.goto(`${base}/index.html`);
   await page.waitForSelector('[data-tab]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');   // ＋ 只在個人頁出現
-  await page.waitForSelector('.fab');
+  await page.waitForSelector('[data-add-ready]');
 
   await t.test('選台股就換成交易輸入，不再問持有股數', async () => {
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-tw');
     assert.ok(await page.isVisible('#ledgerFields'), '應該出現新增交易區');
@@ -252,7 +252,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.waitForTimeout(150);
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
   });
 
   await t.test('私帳頁靠返回手勢離開，不再放返回按鈕', async () => {
@@ -266,7 +266,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.goBack();
     await page.waitForTimeout(300);
     assert.equal(await page.locator('[data-portfolio-market]').count(), 0, '返回鍵要能離開私帳');
-    assert.ok(await page.isVisible('.fab'), '回到的是個人資產頁');
+    assert.ok(await page.isVisible('[data-add-ready]'), '回到的是個人資產頁');
 
     // 底部導覽是拿掉按鈕後的另一條出口：render() 在私帳頁會直接回傳私帳畫面，
     // 不先收掉就會被困住
@@ -280,7 +280,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.notEqual(await page.evaluate(() => window.history.state?.ks), 'portfolio',
       '切分頁後不該還留著私帳那一筆歷史');
     await page.click('[data-tab="husband"]');
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
   });
 
   await t.test('卡片每一列共用同一組左右邊界', async () => {
@@ -316,7 +316,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.click('[data-portfolio-stock]');
     await page.waitForTimeout(150);
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
   });
 
   await t.test('刪除要連私帳一起刪，否則觸發器會把它重建回來', async () => {
@@ -330,7 +330,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   });
 
   await t.test('其他資產類別完全不受影響', async () => {
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'cash-twd');
     assert.ok(!(await page.isVisible('#ledgerFields')));
@@ -346,7 +346,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
 
   await t.test('同一檔再買一次要併回原本的標的，不是另開一筆', async () => {
     // 先建一檔並全部賣掉 —— 出清後再買回來是最容易踩到的情境
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-tw');
     await page.fill('#symbol', '2330');
@@ -361,7 +361,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await save();
 
     // 再從「＋」買回同一檔
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-tw');
     await page.fill('#symbol', '2330');
@@ -381,8 +381,8 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   await t.test('夫妻持有同一檔股票要分開私帳，不互相改歸屬', async () => {
     // 老公已經有 2330；老婆再從自己的頁面新增同一檔，必須建立另一個 owner-scoped 標的。
     await page.click('[data-tab="wife"]');
-    await page.waitForSelector('.fab');
-    await page.click('.fab');
+    await page.waitForSelector('[data-add-ready]');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-tw');
     await page.fill('#symbol', '2330');
@@ -407,13 +407,13 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.equal(data.financial_items.filter(row => row.portfolio_stock_key === wife.key && row.owner_scope === 'wife').length, 1);
 
     await page.click('[data-tab="husband"]');
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
   });
 
   await t.test('分類展開後照金額由大到小排', async () => {
     // 刻意由小到大建立：照 sort_order（建立先後）與照金額會給出相反的結果
     for (const [name, amount] of [['小額', '10000'], ['中額', '500000'], ['大額', '9000000']]) {
-      await page.click('.fab');
+      await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
       await page.waitForSelector('#editform');
       await page.selectOption('#cat', 'cash-twd');
       await page.fill('#nm', name);
@@ -442,7 +442,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.equal(await page.evaluate(() => window.scrollY), 0, '進私帳要從最上面開始，不是接著原本的位置顯示');
 
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
     assert.equal(await page.evaluate(() => window.scrollY), scrollBefore, '返回要回到原本停的位置');
 
     // 切分頁是換畫面不是返回，新畫面要從頂端開始
@@ -452,7 +452,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.scrollY), 0, '切到別的分頁要從頂端開始');
     await page.click('[data-tab="husband"]');
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
     await page.setViewportSize({ width: 390, height: 900 });
   });
 
@@ -499,7 +499,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.portfolioEmpty'), /還沒有美金交易/);
 
     const addUsd = async (kind, usd, rate) => {
-      await page.click('.fab');
+      await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
       await page.waitForSelector('#usdform');
       await page.selectOption('#usdKind', kind);
       await page.fill('#usdAmount', usd);
@@ -533,13 +533,13 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.equal(await page.locator('.portfolioTx').count(), 2, '刪掉一筆之後只剩兩筆');
 
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
     assert.equal(await page.locator('[data-open-usd]').count(), 1, '返回手勢要能離開美金分析');
   });
 
 
   await t.test('美股分析只用 USD，僅市值換算成台幣', async () => {
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-us');
     await page.fill('#symbol', 'AVGO');
@@ -587,13 +587,13 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(detail, /US\$/);
     assert.doesNotMatch(detail, /NT\$|台幣|匯率影響/);
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
   });
 
 
   await t.test('老婆頁也有各項分析入口，而且看到的是自己的部位', async () => {
     await page.click('[data-tab="wife"]');
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
     assert.equal(await page.locator('[data-open-portfolio]').count(), 1, '老婆頁也要有股票分析');
     assert.equal(await page.locator('[data-open-usd]').count(), 1, '老婆頁也要有美金分析');
     assert.equal(await page.locator('[data-open-loans]').count(), 1, '老婆頁也要有貸款分析');
@@ -605,7 +605,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.topbar h1'), /老婆股票分析/);
     assert.equal(await page.locator('[data-portfolio-stock]').count(), 0, '不該看到老公的標的');
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
 
     // 美金也一樣：老公那邊剛剛記了兩筆，老婆這邊要是乾淨的
     await page.click('[data-open-usd]');
@@ -614,7 +614,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.portfolioEmpty'), /還沒有美金交易/);
 
     // 在老婆頁記一筆，要記到老婆名下
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#usdform');
     await page.fill('#usdAmount', '100');
     await page.fill('#usdRate', '30');
@@ -628,23 +628,23 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.ok(scopes.filter(scope => scope === 'husband').length >= 1, '老公原本的那幾筆不動');
 
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
     // 老公那邊的美金筆數不會因為老婆記了一筆而變多
     await page.click('[data-tab="husband"]');
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
     await page.click('[data-open-usd]');
     await page.waitForSelector('.portfolioSummary');
     assert.match(await page.textContent('.topbar h1'), /老公美金分析/);
     assert.equal(await page.locator('.portfolioTx').count(), 2, '老婆那筆不該跑到老公這裡');
     await page.goBack();
-    await page.waitForSelector('.fab');
+    await page.waitForSelector('[data-add-ready]');
   });
 
 
   await t.test('其他跟保險一樣可以用美金輸入', async () => {
     // 這兩類沒有行情可抓、金額是手打的，但可能是美金計價。選 USD 就跟現金那條一樣
     // 存原幣金額與當下匯率，之後匯率一動 refresh-tw-quotes 會跟著重算台幣。
-    await page.click('.fab');
+    await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
 
     const hasPicker = async value => {

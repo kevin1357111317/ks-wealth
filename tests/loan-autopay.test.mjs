@@ -195,7 +195,7 @@ db.loan_schedule.push(...${JSON.stringify(schedule)});`;
   await page.goto(`${base}/index.html`);
   await page.waitForSelector('[data-tab]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.waitForSelector('.fab');
+  await page.waitForSelector('[data-add-ready]');
 
   await t.test('繳款日到了就自動扣掉，撥款與開辦費不算還款', async () => {
     await page.waitForFunction(

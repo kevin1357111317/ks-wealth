@@ -78,7 +78,7 @@ db.loan_schedule.push(...${JSON.stringify(schedule)});`;
   await page.goto(`${base}/index.html`);
   await page.waitForSelector('[data-tab]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.waitForSelector('.fab');
+  await page.waitForSelector('[data-add-ready]');
 
   await t.test('開 App 不載排程，點進貸款分析才載', async () => {
     // 837 列的排程只有這一頁要用
