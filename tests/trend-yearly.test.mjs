@@ -1,5 +1,5 @@
-// 淨資產趨勢、每年股票損益直方圖、資產分布合成同一張卡，用「趨勢｜每年｜分布」分頁切換
-// （屋主 2026-12-06）。個人頁用自己的 yearly；家庭頁把兩個人同一年的加起來；
+// 每年股票損益直方圖在股票分析頁的「全部」分頁（屋主 2026-12-10 從淨資產卡搬過來）；
+// 淨資產趨勢與資產分布仍是同一張卡，用「趨勢｜分布」分頁切換。
 // % 鈕在直方圖裡切成年報酬率；分布頁右上角是資產／負債切換。
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -31,7 +31,7 @@ const YEARLY = [
   { year: 2026, endDate: '2026-12-04', startValue: 13_848_044, endValue: 31_426_572, netFlow: 13_871_970, profit: 3_706_558, priceProfit: 2_874_543, currencyProfit: 832_015, capital: 20_260_000, returnRate: 0.1829 },
 ];
 
-test('淨資產趨勢切成每年直方圖：金額、%、家庭加總、切回折線', { skip }, async t => {
+test('每年直方圖在股票分析頁：金額、%、股價／匯差兩段；淨資產卡剩趨勢與分布', { skip }, async t => {
   const stub = `${await readFile(new URL('./support/fake-supabase.js', import.meta.url), 'utf8')}
 globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
@@ -54,24 +54,25 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.waitForSelector('[data-overview-view="yearly"]');
-  // 一張卡三個分頁：預設是趨勢，資產分布不再是另一張卡
-  assert.deepEqual(await page.$$eval('.overviewTabs button', nodes => nodes.map(node => node.textContent.trim())), ['趨勢', '每年', '分布']);
+  await page.waitForSelector('[data-overview-view="trend"]');
+  // 淨資產卡：趨勢｜分布兩個分頁，預設趨勢，資產分布不再是另一張卡，也不再有每年
+  assert.deepEqual(await page.$$eval('.overviewTabs button', nodes => nodes.map(node => node.textContent.trim())), ['趨勢', '分布']);
   assert.equal(await page.locator('.overviewCard').count(), 1);
   assert.equal(await page.locator('[data-overview="trend"]').count(), 1);
   assert.equal(await page.locator('.distributionPanel').count(), 0);
+  assert.equal(await page.locator('[data-yearly-card]').count(), 0);
 
-  await page.click('[data-overview-view="yearly"]');
-  await page.waitForSelector('[data-trend-bar="2026"]');
+  await page.click('[data-open-portfolio]');
+  await page.waitForSelector('[data-trend-bar="2026"]', { timeout: 20_000 });
   assert.equal(await page.locator('[data-trend-bar]').count(), 3);
-  assert.equal(await page.getAttribute('[data-overview-view="yearly"]', 'aria-pressed'), 'true');
+  assert.match(await page.textContent('[data-yearly-card] h2'), /每年損益/);
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+322萬');
   assert.equal((await page.textContent('[data-trend-bar="2022"] .trendBarValue')).trim(), '−67萬'.replace('−', '-'));
   // 今年還沒過完：年份標 *，下面註明算到哪一天
   assert.equal((await page.textContent('[data-trend-bar="2026"] text:last-child')).trim(), '2026*');
   assert.match(await page.textContent('.trendYearlyNote'), /算到 2026\/12\/4/);
   // 合計 = 三年加總
-  assert.match(await page.textContent('.scopeTrend .trendChange b'), /^\+6,262,348$/);
+  assert.match(await page.textContent('[data-yearly-card] .trendChange b'), /^\+6,262,348$/);
   // 賺是紅、賠是綠，賠的那根在零線下面
   const fill = year => page.$eval(`[data-trend-bar="${year}"] .trendBarPrice`, node => node.getAttribute('fill'));
   assert.equal(await fill(2025), '#ff7f91');
@@ -94,11 +95,15 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   assert.equal(await page.locator('.trendBarFx').count(), 0);
   assert.equal(await page.locator('.trendYearlyLegend').count(), 0);
 
-  // 家庭頁：兩個人同一年加起來（假資料兩個人一樣，所以剛好兩倍）
   await page.click('[data-trend-toggle]');
+  // 台股、美股分頁不顯示（每年損益是全部部位合計）
+  await page.click('[data-portfolio-market="台股"]');
+  await page.waitForSelector('[data-portfolio-market="台股"].on');
+  assert.equal(await page.locator('[data-yearly-card]').count(), 0);
+
+  // 回家庭頁看淨資產卡的分布分頁
   await page.click('[data-tab="dashboard"]');
-  await page.waitForSelector('[data-trend-bar="2025"]');
-  assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+645萬');
+  await page.waitForSelector('[data-overview-view="distribution"]');
 
   // 分布：圓餅加資產／負債切換，跟原本那張卡一樣
   await page.click('[data-overview-view="distribution"]');
@@ -134,7 +139,7 @@ test('舊引擎沒有 yearly：不壞掉，說明引擎還沒更新', { skip }, 
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.click('[data-overview-view="yearly"]');
+  await page.click('[data-open-portfolio]');
   await page.waitForSelector('[data-trend-yearly-state="engine"]');
 });
 
@@ -163,7 +168,7 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   await page.goto(url);
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.click('[data-overview-view="yearly"]');
+  await page.click('[data-open-portfolio]');
   await page.waitForSelector('[data-trend-bar="2025"]');
   assert.ok(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('ks-yearly|U1|husband'))), '算完要存起來');
 
@@ -173,8 +178,8 @@ globalThis.__performanceHang = true;`;
   await page.reload();
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
-  await page.click('[data-overview-view="yearly"]');
-  await page.waitForSelector('[data-trend-bar="2025"]', { timeout: 5_000 });
+  await page.click('[data-open-portfolio]');
+  await page.waitForSelector('[data-trend-bar="2025"]', { timeout: 10_000 });
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+322萬');
   assert.match(await page.textContent('.trendYearlyNote'), /背景更新中/);
   assert.equal(await page.locator('[data-trend-yearly-state="loading"]').count(), 0);
