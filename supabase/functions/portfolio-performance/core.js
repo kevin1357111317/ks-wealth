@@ -461,6 +461,12 @@ export function yearlyProfit({ snapshots, flows, fxHistory }) {
       profit,
       priceProfit: profit - currencyProfit,
       currencyProfit,
+      // 分市場的原幣損益與期末市值（V5.0.0）。前端用它換成股票摘要卡的口徑：
+      // 台股損益（台幣）＋ 美股損益（美金）× 今天匯率，最後一年再換成即時市值。
+      usProfitTwd,
+      usProfitUsd,
+      endTwTwd: n(end?.twTwd),
+      endUsUsd: n(end?.usUsd),
       capital,
       returnRate: capital > 0 ? profit / capital : null,
     });

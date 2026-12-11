@@ -7,7 +7,7 @@ import { buildHistoricalSnapshots, buildPerformanceSeries, downsampleSeries, sum
 // 數字卻是舊的」。把版號跟著回應送出去，前端一比就知道。
 // 只有這支 Function 的程式碼改了才升（改成當次的 APP_VERSION，前端 PERFORMANCE_ENGINE_VERSION
 // 一起改，再部署）；前端單純改版不用動它。tests/app-version.test.mjs 用原始碼指紋擋漏升。
-const FN_VERSION = "V3.54.0";
+const FN_VERSION = "V5.0.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

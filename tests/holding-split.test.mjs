@@ -30,7 +30,12 @@ db.klfan_stocks.push({ key: '台積電', display: '台積電', market: '台股',
 db.klfan_stocks.push({ key: 'QQQ', display: 'QQQ', market: '美股', currency: 'USD', symbol: 'NASDAQ:QQQ', owner_scope: 'husband', household_id: 'H1' });
 db.klfan_transactions.push({ id: 1, stock_key: '台積電', tx_date: '2026-01-05', amount: -20000, shares: 10, kind: 'trade' });
 db.klfan_transactions.push({ id: 2, stock_key: 'QQQ', tx_date: '2026-01-05', amount: -600, shares: 1, kind: 'trade', twd: -18000 });
-syncTrigger('台積電'); syncTrigger('QQQ');`;
+syncTrigger('台積電'); syncTrigger('QQQ');
+// 引擎的每年損益：最後一張快照 12/10，台股市值 22,000、QQQ 650 美元（交易當天匯率 30 → 美股損益 1,500 台幣 / 50 美元）。
+globalThis.__performanceEngine = 'V5.0.0';
+globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValue: 0, endValue: 41_500, netFlow: 38_000,
+  profit: 3_500, priceProfit: 2_000, currencyProfit: 1_500, usProfitTwd: 1_500, usProfitUsd: 50,
+  endTwTwd: 22_000, endUsUsd: 650, capital: 38_000, returnRate: 0.092 }];`;
 
   const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
   const server = http.createServer((req, res) => {
@@ -74,6 +79,13 @@ syncTrigger('台積電'); syncTrigger('QQQ');`;
   assert.equal(await page.locator('section[data-yearly-card]').count(), 0, '不再是獨立的一張卡');
   await page.click('[data-stock-overview-view="yearly"]');
   assert.deepEqual(await heights(), baseline, '切到每年');
+  // 每年損益跟摘要卡同一套口徑（V5.0.0）：台股損益 + 美股美金損益 × 今天匯率，最後一年換成即時市值。
+  // 2,000 + 50 × 31.7 = 3,585；即時市值多出 (24,000 − 22,000) + (717.67 − 650) × 31.7 = 4,145 → 7,730，
+  // 跟摘要卡的台幣綜合損益一樣。舊算法是 3,500（交易當天匯率、含匯差、停在快照那天）。
+  await page.waitForSelector('.yearlyPane .trendChange b');
+  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+7,730');
+  assert.equal(await page.locator('.yearlyPane .trendBarFx').count(), 0, '不再拆匯差');
+  assert.equal(await page.locator('.yearlyPane .trendYearlyLegend').count(), 0, '沒有匯差就不放圖例');
   assert.equal(await page.locator('[data-holding-toggle]').count(), 0, '每年分頁右上角換成 %');
   await page.click('[data-stock-overview-view="distribution"]');
   await page.click('[data-holding-toggle]');
