@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.56.0';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.56.0';
-import { calculateUsd } from './usd-core.js?v=V3.56.0';
-import { calculateGold } from './gold-core.js?v=V3.56.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.56.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.56.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.56.0';
+} from './financial-core.js?v=V4.0.0';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V4.0.0';
+import { calculateUsd } from './usd-core.js?v=V4.0.0';
+import { calculateGold } from './gold-core.js?v=V4.0.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V4.0.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V4.0.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V4.0.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.56.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.56.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.56.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.56.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.56.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.56.0';
+} from './health-core.js?v=V4.0.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V4.0.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V4.0.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V4.0.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V4.0.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V4.0.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -448,8 +448,7 @@ function yearlyTrendBody(scope) {
   const legend = percentMode ? ''
     : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span><small>其中匯差 ${signedMoney(totalFx)}</small></div>`;
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
-  const ongoing = String(rows.at(-1).endDate).endsWith('-12-31') ? '' : `｜* 算到 ${chartFullDate(rows.at(-1).endDate)}`;
-  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div><p class="trendYearlyNote">股票（台股＋美股）每年損益 = 年底市值 − 年初市值 − 當年淨投入，含匯差、股息、手續費。匯差 = 美股台幣損益 − 美金損益 × 年底匯率，其餘算股價；依每日收盤${ongoing}${refreshing ? '｜上次的結果，背景更新中…' : ''}</p>`;
+  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
 }
 
 function trendChart(rows, scope) {
@@ -1920,16 +1919,15 @@ function portfolioSummaryCards(bucket, market) {
   if (market === '美股') {
     const nativeProfitTone = portfolioTone(bucket.profitNative);
     const nativeXirrTone = portfolioTone(bucket.nativeXirr);
-    return `<div class="portfolioSummary"><div class="portfolioMetric"><span>目前市值</span><b>NT$ ${formatNumber(bucket.currentValueTwd)}</b><small>以目前匯率換算 · ${bucket.holdings} 檔</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>US$ ${formatNumber(bucket.netInvestedNative)}</b><small>買進－賣出－股息</small></div><div class="portfolioMetric"><span>累計損益</span><b class="${nativeProfitTone}">${signedUsd(bucket.profitNative)}</b><small>${formatPercent(bucket.nativeReturnRate)}</small></div><div class="portfolioMetric"><span>XIRR 年化報酬</span><b class="${nativeXirrTone}">${formatPercent(bucket.nativeXirr)}</b><small>考慮實際投入金額與時間 · USD</small></div></div>`;
+    return `<div class="portfolioSummary"><div class="portfolioMetric"><span>目前市值</span><b>NT$ ${formatNumber(bucket.currentValueTwd)}</b><small>${bucket.holdings} 檔持有中</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>US$ ${formatNumber(bucket.netInvestedNative)}</b></div><div class="portfolioMetric"><span>累計損益</span><b class="${nativeProfitTone}">${signedUsd(bucket.profitNative)}</b><small>${formatPercent(bucket.nativeReturnRate)}</small></div><div class="portfolioMetric"><span>XIRR 年化報酬</span><b class="${nativeXirrTone}">${formatPercent(bucket.nativeXirr)}</b></div></div>`;
   }
-  // 全部／台股都用本幣口徑：美股是美金損益 × 今日匯率，匯差另見美金分析（屋主 2026-11-19）。
-  // 台股兩種口徑相同；全部分頁以前用含匯差的 profitTwd，跟美金分析重複算了匯率。
-  const profit = bucket.profitLocalTwd;
-  const localProfitTone = portfolioTone(profit);
-  const localXirrTone = portfolioTone(bucket.xirrLocal);
+  // 全部／台股用台幣實際現金流：每筆美股照交易當天匯率換台幣，所以損益、報酬率、XIRR 都含匯差，
+  // 不用再去美金分析頁看（屋主 2026-12-11，取代 2026-11-19 的「本幣口徑、匯差另看」）。
+  // 台股兩種口徑本來就一樣。說明小字也照屋主要求拿掉，只留數字。
+  const profitTone = portfolioTone(bucket.profitTwd);
+  const xirrTone = portfolioTone(bucket.xirr);
   const profitLabel = market === 'all' ? '台幣綜合損益' : '累計損益';
-  const fxNote = market === 'all' ? ' · 美股以今日匯率換算' : '';
-  return `<div class="portfolioSummary"><div class="portfolioMetric"><span>目前市值</span><b>NT$ ${formatNumber(bucket.currentValueTwd)}</b><small>${bucket.holdings} 檔持有中</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>NT$ ${formatNumber(bucket.netInvestedLocalTwd)}</b><small>買進－賣出－股息${fxNote}</small></div><div class="portfolioMetric"><span>${profitLabel}</span><b class="${localProfitTone}">NT$ ${formatNumber(profit)}</b><small>${formatPercent(bucket.returnRateLocal)}${market === 'all' ? ' · 匯差見美金分析' : ''}</small></div><div class="portfolioMetric"><span>XIRR 年化報酬</span><b class="${localXirrTone}">${formatPercent(bucket.xirrLocal)}</b><small>考慮實際投入金額與時間${fxNote}</small></div></div>`;
+  return `<div class="portfolioSummary"><div class="portfolioMetric"><span>目前市值</span><b>NT$ ${formatNumber(bucket.currentValueTwd)}</b><small>${bucket.holdings} 檔持有中</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>NT$ ${formatNumber(bucket.netInvestedTwd)}</b></div><div class="portfolioMetric"><span>${profitLabel}</span><b class="${profitTone}">NT$ ${formatNumber(bucket.profitTwd)}</b><small>${formatPercent(bucket.returnRate)}</small></div><div class="portfolioMetric"><span>XIRR 年化報酬</span><b class="${xirrTone}">${formatPercent(bucket.xirr)}</b></div></div>`;
 }
 
 function portfolioPerformanceCard() {

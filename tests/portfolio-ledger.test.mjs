@@ -172,7 +172,8 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.portfolioPerformanceStats'), /我的 TWR.*大盤 TWR.*超額報酬/s);
     assert.match(await page.textContent('.portfolioPerformance'), /年化比較.*期間未滿一年.*我的年化 TWR.*大盤年化 TWR.*年化超額報酬/s);
     assert.match(await page.textContent('.portfolioPerformance'), /實際資金績效.*我的 XIRR.*\+8\.00%.*Benchmark XIRR.*\+6\.00%.*XIRR 差距.*\+2\.00pp/s);
-    assert.match(await page.textContent('.portfolioSummary'), /XIRR 年化報酬.*考慮實際投入金額與時間/s);
+    assert.match(await page.textContent('.portfolioSummary'), /XIRR 年化報酬/);
+    assert.doesNotMatch(await page.textContent('.portfolioSummary'), /考慮實際投入金額與時間/, '說明小字拿掉了（屋主 2026-12-11）');
     assert.doesNotMatch(await page.textContent('.portfolioPerformanceStats'), /0050＋VOO 動態混合/);
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /含息總報酬/);
     await page.selectOption('[data-performance-benchmark]', 'QQQ');
@@ -555,7 +556,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     // #120 把美股頁的口徑統一成 USD 之後，市值那格就叫「目前市值」——
     // 只有它是換算成台幣的，標題不再重複講一次「美股」。
     // ui-consistency.test.mjs 明文禁止 app-v3.js 出現「目前美股市值」，這裡沒跟上就會兩支互相打架。
-    for (const label of ['目前市值', '累計淨投入', '累計損益', 'XIRR 年化報酬', '考慮實際投入金額與時間']) {
+    for (const label of ['目前市值', '累計淨投入', '累計損益', 'XIRR 年化報酬']) {
       assert.match(summary, new RegExp(label));
     }
     assert.match(summary, /NT\$/);

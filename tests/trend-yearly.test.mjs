@@ -68,9 +68,9 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   assert.match(await page.textContent('[data-yearly-card] h2'), /每年損益/);
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+322萬');
   assert.equal((await page.textContent('[data-trend-bar="2022"] .trendBarValue')).trim(), '−67萬'.replace('−', '-'));
-  // 今年還沒過完：年份標 *，下面註明算到哪一天
+  // 今年還沒過完：年份標 *；下面那段說明小字拿掉了（屋主 2026-12-11）
   assert.equal((await page.textContent('[data-trend-bar="2026"] text:last-child')).trim(), '2026*');
-  assert.match(await page.textContent('.trendYearlyNote'), /算到 2026\/12\/4/);
+  assert.equal(await page.locator('.trendYearlyNote').count(), 0);
   // 合計 = 三年加總
   assert.match(await page.textContent('[data-yearly-card] .trendChange b'), /^\+6,262,348$/);
   // 賺是紅、賠是綠，賠的那根在零線下面

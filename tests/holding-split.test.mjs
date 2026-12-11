@@ -29,7 +29,7 @@ test('持股分布右上角可以切換台美股比例', { skip }, async t => {
 db.klfan_stocks.push({ key: '台積電', display: '台積電', market: '台股', currency: 'TWD', symbol: 'TPE:2330', owner_scope: 'husband', household_id: 'H1' });
 db.klfan_stocks.push({ key: 'QQQ', display: 'QQQ', market: '美股', currency: 'USD', symbol: 'NASDAQ:QQQ', owner_scope: 'husband', household_id: 'H1' });
 db.klfan_transactions.push({ id: 1, stock_key: '台積電', tx_date: '2026-01-05', amount: -20000, shares: 10, kind: 'trade' });
-db.klfan_transactions.push({ id: 2, stock_key: 'QQQ', tx_date: '2026-01-05', amount: -600, shares: 1, kind: 'trade' });
+db.klfan_transactions.push({ id: 2, stock_key: 'QQQ', tx_date: '2026-01-05', amount: -600, shares: 1, kind: 'trade', twd: -18000 });
 syncTrigger('台積電'); syncTrigger('QQQ');`;
 
   const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
@@ -54,6 +54,13 @@ syncTrigger('台積電'); syncTrigger('QQQ');`;
   await page.waitForSelector('.portfolioAllocation');
 
   assert.match(await page.textContent('.portfolioAllocation'), /持股分布.*2 檔/s);
+  // 台幣綜合損益含匯差（屋主 2026-12-11）：QQQ 買進時 US$600 = NT$18,000（匯率 30），今天 31.7。
+  // 市值 24,000 + 717.67 × 31.7 = 46,750.1；淨投入 20,000 + 18,000 → 損益 8,750。
+  // 舊的本幣口徑把 US$600 用今天匯率換成 19,020，會是 7,730。
+  const summary = await page.textContent('.portfolioSummary');
+  assert.match(summary, /累計淨投入NT\$ 38,000/);
+  assert.match(summary, /台幣綜合損益NT\$ 8,750/);
+  assert.doesNotMatch(summary, /匯差見美金分析|美股以今日匯率換算|考慮實際投入金額與時間/, '說明小字拿掉了');
   assert.equal(await page.textContent('[data-holding-toggle]'), '台美');
   // 切個股／台美、切分布／每年，摘要卡與持股分布卡高度都不能跳（屋主 2026-12-11）。
   // 全部分頁的持股分布跟每年損益合成一張卡（兩頁疊在一起，高度取較高的那頁）。
