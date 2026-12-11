@@ -158,6 +158,32 @@ test('美股把股票本身損益與匯率影響拆開且仍能對帳', () => {
   assert.ok(Math.abs(metrics.nativeXirr - 0.05) < 1e-6);
 });
 
+test('美股明細的已實現／未實現／股息用今日匯率換成台幣（本幣口徑）', () => {
+  const stock = {
+    key: 'US', display: 'US', market: '美股', currency: 'USD', symbol: 'NASDAQ:US',
+    manualPrice: null, quote: { price: 120 }, transactions: [
+      { id: 1, date: '2025-01-01', amount: -200, shares: 2, twd: -6400, kind: 'trade' },
+      { id: 2, date: '2025-06-01', amount: 110, shares: -1, twd: 3300, kind: 'trade' },
+      { id: 3, date: '2025-07-01', amount: 7, shares: 0, twd: 210, kind: 'dividend' },
+    ],
+  };
+  const metrics = calculateStockMetrics(stock, 30, '2026-01-01');
+  assert.equal(metrics.realizedLocalTwd, metrics.realizedNative * 30);
+  assert.equal(metrics.unrealizedLocalTwd, 20 * 30);
+  assert.equal(metrics.dividendsLocalTwd, 7 * 30);
+  assert.equal(metrics.stockProfitTwd, metrics.profitNative * 30);
+  const tw = calculateStockMetrics({ ...stock, currency: 'TWD', market: '台股' }, 30, '2026-01-01');
+  assert.equal(tw.realizedLocalTwd, tw.realizedNative);
+});
+
+test('美股個股卡片與明細不再顯示 US$ 損益', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../app-v3.js', import.meta.url), 'utf8');
+  assert.ok(!source.includes('signedUsd(stock.profitNative)'));
+  assert.ok(!source.includes('signedUsd(stock.realizedNative)'));
+  assert.ok(source.includes('NT$ ${formatNumber(stock.stockProfitTwd)}'));
+});
+
 test('美股帳戶彙總延續股票損益與匯率影響的不變式', () => {
   const makeUsStock = (key, buyUsd, buyTwd, sellUsd, sellTwd) => ({
     key, display: key, market: '美股', currency: 'USD', symbol: `NASDAQ:${key}`,

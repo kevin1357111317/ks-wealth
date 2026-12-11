@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.1.0';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V5.1.0';
-import { calculateUsd } from './usd-core.js?v=V5.1.0';
-import { calculateGold } from './gold-core.js?v=V5.1.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.1.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.1.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.1.0';
+} from './financial-core.js?v=V5.1.1';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V5.1.1';
+import { calculateUsd } from './usd-core.js?v=V5.1.1';
+import { calculateGold } from './gold-core.js?v=V5.1.1';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.1.1';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.1.1';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.1.1';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.1.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.1.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.1.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.1.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.1.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.1.0';
+} from './health-core.js?v=V5.1.1';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.1.1';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.1.1';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.1.1';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.1.1';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.1.1';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -2082,8 +2082,8 @@ function portfolioStockDetail(stock) {
   const rows = stock.transactions.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const live = stock.quote?.price > 0;
   if (stock.currency === 'USD') return `<div class="portfolioStockDetail">
-    ${pair('已實現損益', signedUsd(stock.realizedNative), tone(stock.realizedNative), '未實現損益', signedUsd(stock.unrealizedNative), tone(stock.unrealizedNative))}
-    ${pair('累計股息', `US$ ${formatNumber(stock.dividendsNative)}`, '', `目前股價${live ? ' · 即時' : ''}`, `US$ ${formatNumber(stock.price)}`, '')}
+    ${pair('已實現損益', signedMoney(stock.realizedLocalTwd), tone(stock.realizedLocalTwd), '未實現損益', signedMoney(stock.unrealizedLocalTwd), tone(stock.unrealizedLocalTwd))}
+    ${pair('累計股息', `NT$ ${formatNumber(stock.dividendsLocalTwd)}`, '', `目前股價${live ? ' · 即時' : ''}`, `US$ ${formatNumber(stock.price)}`, '')}
     ${pair('投資期間', holdingPeriodText(stock.holdingYears), '', '持有股數', `${shareFormat(stock.shares)} 股`, '')}
     <div class="sectionHead"><b>交易紀錄</b><span>${rows.length} 筆</span></div>
     <div class="portfolioTxList">${rows.length ? rows.map(tx => transactionRow(tx, stock)).join('') : '<div class="portfolioEmpty">還沒有交易。</div>'}</div>
@@ -2101,9 +2101,11 @@ function portfolioStockCard(stock, expanded) {
   const profitTone = portfolioTone(stock.profitTwd);
   const xirrTone = portfolioTone(stock.xirr);
   if (stock.currency === 'USD') {
-    const nativeProfitTone = portfolioTone(stock.profitNative);
+    // 個股卡片也改台幣（屋主 2026-12-12「都改成台幣」）：跟摘要卡同一套本幣口徑 ——
+    // 美金損益 × 今天匯率（stockProfitTwd），不含匯差；XIRR 照舊用美金現金流算。
+    const nativeProfitTone = portfolioTone(stock.stockProfitTwd);
     const nativeXirrTone = portfolioTone(stock.nativeXirr);
-    return `<article class="portfolioStockCard ${expanded ? 'open' : ''}"><button class="portfolioStockSummary" data-portfolio-stock="${escapeHtml(stock.key)}"><div class="portfolioStockTop"><div><b>${escapeHtml(stock.display)}</b></div><div><b>NT$ ${formatNumber(stock.currentValueTwd)}</b></div></div><div class="portfolioStockMeta"><div><span>累計損益</span><b class="${nativeProfitTone}">${signedUsd(stock.profitNative)}</b></div><div><span>XIRR 年化</span><b class="${nativeXirrTone}">${formatPercent(stock.nativeXirr)}</b></div></div></button>${expanded ? portfolioStockDetail(stock) : ''}</article>`;
+    return `<article class="portfolioStockCard ${expanded ? 'open' : ''}"><button class="portfolioStockSummary" data-portfolio-stock="${escapeHtml(stock.key)}"><div class="portfolioStockTop"><div><b>${escapeHtml(stock.display)}</b></div><div><b>NT$ ${formatNumber(stock.currentValueTwd)}</b></div></div><div class="portfolioStockMeta"><div><span>累計損益</span><b class="${nativeProfitTone}">NT$ ${formatNumber(stock.stockProfitTwd)}</b></div><div><span>XIRR 年化</span><b class="${nativeXirrTone}">${formatPercent(stock.nativeXirr)}</b></div></div></button>${expanded ? portfolioStockDetail(stock) : ''}</article>`;
   }
   return `<article class="portfolioStockCard ${expanded ? 'open' : ''}"><button class="portfolioStockSummary" data-portfolio-stock="${escapeHtml(stock.key)}"><div class="portfolioStockTop"><div><b>${escapeHtml(stock.display)}</b></div><div><b>NT$ ${formatNumber(stock.currentValueTwd)}</b></div></div><div class="portfolioStockMeta"><div><span>累計損益</span><b class="${profitTone}">NT$ ${formatNumber(stock.profitTwd)}</b></div><div><span>XIRR 年化</span><b class="${xirrTone}">${formatPercent(stock.xirr)}</b></div></div></button>${expanded ? portfolioStockDetail(stock) : ''}</article>`;
 }
