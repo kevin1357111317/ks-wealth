@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.54.2';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.54.2';
-import { calculateUsd } from './usd-core.js?v=V3.54.2';
-import { calculateGold } from './gold-core.js?v=V3.54.2';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.54.2';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.54.2';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.54.2';
+} from './financial-core.js?v=V3.54.3';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.54.3';
+import { calculateUsd } from './usd-core.js?v=V3.54.3';
+import { calculateGold } from './gold-core.js?v=V3.54.3';
+import { calculateLoanCashflow } from './loan-core.js?v=V3.54.3';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.54.3';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.54.3';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.54.2';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.54.2';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.54.2';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.54.2';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.54.2';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.54.2';
+} from './health-core.js?v=V3.54.3';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.54.3';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.54.3';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.54.3';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V3.54.3';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.54.3';
 
 // App / Supabase -------------------------------------------------------------
 
