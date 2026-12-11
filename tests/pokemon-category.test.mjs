@@ -62,8 +62,13 @@ ${item('pika', '寶可夢卡牌', 'Pikachu', 3500, { average_cost: 9500, native_
   const groups = await page.$$eval('.categoryHead span', nodes => nodes.map(node => node.textContent.trim()));
   assert.deepEqual(groups, ['保險', '寶可夢卡牌', '其他']);
   // 資產分布跟淨資產趨勢合成同一張卡（V3.53.0），要先切到「分布」分頁才看得到圓餅
+  const trendHeight = await page.$eval('.overviewCard', node => node.getBoundingClientRect().height);
   await page.click('[data-overview-view="distribution"]');
   await page.waitForSelector('.legendRow');
+  // 切換「趨勢｜分布」時卡片高度不能跳（屋主 2026-12-11）
+  const distributionHeight = await page.$eval('.overviewCard', node => node.getBoundingClientRect().height);
+  assert.ok(Math.abs(distributionHeight - trendHeight) < 0.5, `趨勢 ${trendHeight}px、分布 ${distributionHeight}px`);
+  assert.ok(await page.$eval('.overviewTabs button', node => node.getBoundingClientRect().height) <= 30, '分頁鈕要小');
   const legend = await page.$$eval('.legendRow span', nodes => nodes.map(node => node.textContent.trim()));
   assert.ok(legend.includes('寶可夢卡牌'), '資產分布圓餅也要列出來');
 

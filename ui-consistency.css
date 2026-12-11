@@ -394,3 +394,22 @@ button,select{font-size:var(--type-control)}
 .categoryShare{color:var(--color-text-secondary);font-size:var(--type-meta);font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
 .categoryTotal{gap:.5rem}
 .categoryTotal i{font-size:1.125rem}
+
+/* 趨勢｜分布卡（屋主 2026-12-11）：分頁鈕縮小；切換時卡片高度不變 ——
+   分布頁的標題列對齊趨勢頁的漲跌列，圓餅區用跟趨勢圖 SVG 一樣的 680:236 比例，
+   兩頁在任何螢幕寬度下都一樣高。圖例七類以內單欄，八類以上才排兩欄。 */
+.overviewTabs{padding:.1875rem;border-radius:.75rem}
+.overviewTabs button{min-height:1.75rem;padding:0 .625rem;border-radius:.5625rem;font-size:.8125rem}
+.overviewActions{gap:.375rem}
+.overviewActions .trendToggle,.overviewActions .distributionToggle{min-height:1.75rem;min-width:2.5rem;padding:0 .5rem;border-radius:.5625rem;font-size:.75rem}
+.overviewActions .distributionActions span{font-size:.75rem}
+.overviewCard .overviewCaption{height:1.25rem;margin:.4375rem 0 .3125rem;line-height:1.25rem}
+.overviewCard .allocation{grid-template-columns:auto minmax(0,1fr);gap:.75rem;aspect-ratio:680/236;overflow:hidden}
+.overviewCard .donut{width:auto;height:100%;aspect-ratio:1}
+.overviewCard .donut:after{inset:22%;font-size:.625rem}
+.overviewCard .legend{grid-template-columns:minmax(0,1fr);align-content:space-evenly;height:100%;gap:0 .625rem}
+.overviewCard .legend:has(.legendRow:nth-child(8)){grid-template-columns:1fr 1fr;align-content:center;gap:.25rem .625rem}
+.overviewCard .legendRow{gap:.375rem;font-size:.6875rem;line-height:1.2}
+.overviewCard .legendRow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.overviewCard .legendRow b{font-size:.6875rem}
+.overviewCard .trendChange{height:1.25rem;margin:.4375rem 0 .3125rem;align-items:center;line-height:1.25rem;overflow:hidden}
