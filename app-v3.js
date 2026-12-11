@@ -330,20 +330,19 @@ function writeYearlyCache(owner, yearly) {
 // 每年 = 台股損益（台幣）＋ 美股損益（美金）× 今天匯率，不再拆匯差；最後一年（進行中）的期末市值
 // 換成畫面上的即時市值，快照日之後才發生的交易也扣進來。這樣每年加總 = 摘要卡的台幣綜合損益。
 // 以前圖用交易當天市場匯率含匯差、台股還停在 Yahoo 前一天收盤，2026-12-11 兩邊差了 122 萬。
-// 台股／美股分頁（V5.1.0）各自只取自己那一塊：台股是台幣、美股是美金，跟各分頁的摘要卡一致；
+// 台股／美股分頁（V5.1.0）各自只取自己那一塊，一樣用台幣（美股 = 美金 × 今天匯率），跟各分頁的摘要卡一致；
 // 沒有那個市場的年份不畫。引擎還沒部署新版（沒有 usProfitUsd）時「全部」照舊顯示，市場分頁不顯示。
 function yearlyOnLocalBasis(owner, yearly, market = 'all') {
   const fresh = Array.isArray(yearly) && yearly.length && yearly.every(row => Number.isFinite(Number(row.usProfitUsd)));
   if (!fresh) return market === 'all' ? yearly ?? [] : null;
   if (market !== 'all' && !yearly.every(row => Number.isFinite(Number(row.twCapital)))) return null;
   const rate = toFiniteNumber(fxRate);
-  const scale = market === '美股' ? 1 : rate;
   const pieces = row => {
     const tw = toFiniteNumber(row.profit) - toFiniteNumber(row.usProfitTwd);
     const us = toFiniteNumber(row.usProfitUsd);
     const any = (...values) => values.some(value => Math.abs(toFiniteNumber(value)) > 0.5);
     if (market === '台股') return { profit: tw, capital: toFiniteNumber(row.twCapital), active: any(tw, row.twCapital, row.endTwTwd) };
-    if (market === '美股') return { profit: us, capital: toFiniteNumber(row.usCapitalUsd), active: any(us, row.usCapitalUsd, row.endUsUsd) };
+    if (market === '美股') return { profit: us * rate, capital: toFiniteNumber(row.usCapitalUsd) * rate, active: any(us, row.usCapitalUsd, row.endUsUsd) };
     return { profit: tw + us * rate, capital: toFiniteNumber(row.capital), active: true };
   };
   let rows = yearly.map(row => ({ ...row, ...pieces(row), currencyProfit: 0 }));
@@ -353,11 +352,11 @@ function yearlyOnLocalBasis(owner, yearly, market = 'all') {
     const inMarket = stock => market === 'all' || (stock.currency === 'USD') === (market === '美股');
     const lateFlow = portfolioStocks.filter(stock => stock.ownerScope === owner && inMarket(stock))
       .flatMap(stock => (stock.transactions ?? []).filter(tx => tx.date > last.endDate)
-        .map(tx => -toFiniteNumber(tx.amount) * (stock.currency === 'USD' ? scale : 1)))
+        .map(tx => -toFiniteNumber(tx.amount) * (stock.currency === 'USD' ? rate : 1)))
       .reduce((sum, amount) => sum + amount, 0);
     const twShift = tw.currentValueTwd - toFiniteNumber(last.endTwTwd);
     const usShift = toFiniteNumber(us.currentValueNative) - toFiniteNumber(last.endUsUsd);
-    const liveShift = (market === '美股' ? 0 : twShift) + (market === '台股' ? 0 : usShift * scale) - lateFlow;
+    const liveShift = (market === '美股' ? 0 : twShift) + (market === '台股' ? 0 : usShift * rate) - lateFlow;
     rows[rows.length - 1] = { ...last, profit: last.profit + liveShift, active: last.active || Math.abs(liveShift) > 0.5 };
   }
   if (market !== 'all') rows = rows.filter(row => row.active);
@@ -403,11 +402,9 @@ function yearlyTrendRows(scope, market = 'all') {
   return { state: 'ready', rows, refreshing };
 }
 
-function yearlyBarLabel(row, usd = false) {
+function yearlyBarLabel(row) {
   if (masked) return '••••';
   if (trendMode === 'percent') return row.returnRate === null ? '—' : `${row.returnRate > 0 ? '+' : ''}${(row.returnRate * 100).toFixed(1)}%`;
-  // 美股分頁是美金，金額小很多：一萬以內直接寫數字，免得整排都是「0.3萬」
-  if (usd && Math.abs(row.profit) < 10_000) return `${row.profit > 0 ? '+' : ''}${formatNumber(Math.round(row.profit))}`;
   const wan = row.profit / 10_000;
   // 不到 10 萬的年份留一位小數，不然 2019 年那種幾千元的會顯示成「0萬」
   const shown = Math.abs(wan) < 10 ? Number(wan.toFixed(1)) : Math.round(wan);
@@ -421,10 +418,9 @@ function yearlyTrendChart(scope, market = 'all') {
 }
 
 // 每年損益卡標題列以下的內容；股票分析頁的合併卡也用這一份。
-// market：'all'（台幣）、'台股'（台幣）、'美股'（美金，V5.1.0）。
+// market：'all'、'台股'、'美股'（V5.1.0），全部用台幣。
 function yearlyTrendBody(scope, market = 'all') {
   const { state, rows, refreshing } = yearlyTrendRows(scope, market);
-  const usd = market === '美股';
   const message = {
     loading: '正在算每年的損益…',
     error: '暫時算不出來，稍後再試',
@@ -453,7 +449,7 @@ function yearlyTrendBody(scope, market = 'all') {
   });
   const rawHigh = Math.max(0, ...stacks.map(stack => stack.up));
   const rawLow = Math.min(0, ...stacks.map(stack => stack.down));
-  const padding = Math.max((rawHigh - rawLow) * 0.16, trendMode === 'percent' ? 1 : usd ? 3_000 : 100_000);
+  const padding = Math.max((rawHigh - rawLow) * 0.16, trendMode === 'percent' ? 1 : 100_000);
   const high = rawHigh > 0 ? rawHigh + padding : 0;
   const low = rawLow < 0 ? rawLow - padding : 0;
   const y = value => 22 + (high - value) / Math.max(1e-9, high - low) * 164;
@@ -462,7 +458,7 @@ function yearlyTrendBody(scope, market = 'all') {
   const axis = [0, 0.25, 0.5, 0.75, 1].map(step => {
     const value = high - (high - low) * step;
     const axisY = 22 + 164 * step;
-    return `<line x1="106" y1="${axisY}" x2="664" y2="${axisY}" stroke="#293143" stroke-width="1"/><text x="4" y="${axisY + 6}" fill="#8d96a6" font-size="19">${usd && trendMode !== 'percent' && !masked ? `${(value / 1_000).toFixed(high - low < 10_000 ? 1 : 0)}K` : chartAxisFormat(value)}</text>`;
+    return `<line x1="106" y1="${axisY}" x2="664" y2="${axisY}" stroke="#293143" stroke-width="1"/><text x="4" y="${axisY + 6}" fill="#8d96a6" font-size="19">${chartAxisFormat(value)}</text>`;
   }).join('');
   const zeroY = y(0);
   const FX_COLOR = '#f0b467';
@@ -485,7 +481,7 @@ function yearlyTrendBody(scope, market = 'all') {
     const labelY = value >= 0 ? y(up) - 7 : y(down) + 18;
     const year = row.year === Number(String(row.endDate).slice(0, 4)) && !String(row.endDate).endsWith('-12-31')
       ? `${row.year}*` : String(row.year);
-    return `<g class="trendBar" data-trend-bar="${row.year}">${rects}<text class="trendBarValue" x="${center}" y="${labelY}" text-anchor="middle" font-size="16">${yearlyBarLabel(row, usd)}</text><text x="${center}" y="222" text-anchor="middle" fill="#8d96a6" font-size="18">${year}</text></g>`;
+    return `<g class="trendBar" data-trend-bar="${row.year}">${rects}<text class="trendBarValue" x="${center}" y="${labelY}" text-anchor="middle" font-size="16">${yearlyBarLabel(row)}</text><text x="${center}" y="222" text-anchor="middle" fill="#8d96a6" font-size="18">${year}</text></g>`;
   }).join('');
   const totalFx = rows.reduce((sum, row) => sum + row.currencyProfit, 0);
   const signedMoney = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
@@ -493,7 +489,7 @@ function yearlyTrendBody(scope, market = 'all') {
   const legend = percentMode || Math.abs(totalFx) < 0.5 ? ''
     : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span><small>其中匯差 ${signedMoney(totalFx)}</small></div>`;
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
-  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${usd ? 'US$ ' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
+  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
 }
 
 function trendChart(rows, scope) {
@@ -1961,12 +1957,9 @@ function ownerGoldModel(ownerScope) {
 const portfolioTone = value => !Number.isFinite(Number(value)) || Math.abs(Number(value)) < 0.000001 ? 'flat' : Number(value) > 0 ? 'up' : 'down';
 
 function portfolioSummaryCards(bucket, market) {
-  if (market === '美股') {
-    const nativeProfitTone = portfolioTone(bucket.profitNative);
-    const nativeXirrTone = portfolioTone(bucket.nativeXirr);
-    return `<div class="portfolioSummary stockSummary"><div class="portfolioMetric"><span>目前市值</span><b>NT$ ${formatNumber(bucket.currentValueTwd)}</b><small>${bucket.holdings} 檔持有中</small></div><div class="portfolioMetric"><span>累計淨投入</span><b>US$ ${formatNumber(bucket.netInvestedNative)}</b></div><div class="portfolioMetric"><span>累計損益</span><b class="${nativeProfitTone}">${signedUsd(bucket.profitNative)}</b><small>${formatPercent(bucket.nativeReturnRate)}</small></div><div class="portfolioMetric"><span>XIRR 年化報酬</span><b class="${nativeXirrTone}">${formatPercent(bucket.nativeXirr)}</b></div></div>`;
-  }
-  // 全部／台股：股票賺賠各用自己的幣別算 —— 美股是美金損益 × 今日匯率，台股就是台幣；
+  // 美股分頁也用台幣（屋主 2026-12-12「這上面都要換成台幣」）：美金 × 今天匯率，跟全部分頁同一套，
+  // 報酬率與 XIRR 跟美金算的一樣（同一個匯率整筆換算不影響比例）。個股卡片仍顯示美金損益。
+  // 全部／台股／美股：股票賺賠各用自己的幣別算 —— 美股是美金損益 × 今日匯率，台股就是台幣；
   // 匯差只在美金分析看一次（V3.51.2 起的本幣口徑）。V4.0.0 曾改成含匯差（交易當天市場匯率），
   // 但屋主買股用的是早就換好的美金，那個匯率不是他的成本，2026-12-11 當晚選回本幣口徑。
   // 說明小字照 V4.0.0 拿掉，只留數字。台股兩種口徑本來就一樣。

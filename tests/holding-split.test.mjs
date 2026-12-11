@@ -93,16 +93,20 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   await page.click('[data-portfolio-market="台股"]');
   const single = await heights();
   assert.equal(single[0], baseline[0], '台股分頁摘要卡同高');
-  // 台股、美股分頁也是「分布｜每年」（V5.1.0）：台股用台幣、美股用美金，累計跟各自的摘要卡一樣。
+  // 台股、美股分頁也是「分布｜每年」（V5.1.0），都用台幣（美股 = 美金 × 今天匯率），累計跟各自的摘要卡一樣。
   // 台股：3,500 − 1,500 = 2,000，即時 24,000 − 快照 22,000 → 4,000（摘要卡 24,000 − 20,000）。
   await page.click('[data-stock-overview-view="yearly"]');
   assert.deepEqual(await heights(), single, '台股切到每年不跳');
   assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+4,000');
   assert.match(await page.textContent('.portfolioSummary'), /累計損益NT\$ 4,000/);
-  // 美股：50 + (717.67 − 650) = 117.67 美元（摘要卡 717.67 − 600）。
+  // 美股：50 + (717.67 − 650) = 117.67 美元 × 31.7 = 3,730（摘要卡 (717.67 − 600) × 31.7）。
+  // 屋主 2026-12-12：美股分頁上面的數字也要台幣。
   await page.click('[data-portfolio-market="美股"]');
-  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+US$ 118');
-  assert.match(await page.textContent('.portfolioSummary'), /累計損益\+US\$ 118/);
+  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+3,730');
+  const usSummary = await page.textContent('.portfolioSummary');
+  assert.match(usSummary, /累計淨投入NT\$ 19,020/);
+  assert.match(usSummary, /累計損益NT\$ 3,730/);
+  assert.doesNotMatch(usSummary, /US\$/);
   await page.click('[data-stock-overview-view="distribution"]');
   assert.deepEqual(await heights(), single, '美股分頁跟台股分頁同高');
   await page.click('[data-portfolio-market="all"]');
