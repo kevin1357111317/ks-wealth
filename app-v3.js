@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V4.0.2';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V4.0.2';
-import { calculateUsd } from './usd-core.js?v=V4.0.2';
-import { calculateGold } from './gold-core.js?v=V4.0.2';
-import { calculateLoanCashflow } from './loan-core.js?v=V4.0.2';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V4.0.2';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V4.0.2';
+} from './financial-core.js?v=V5.0.0';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V5.0.0';
+import { calculateUsd } from './usd-core.js?v=V5.0.0';
+import { calculateGold } from './gold-core.js?v=V5.0.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.0.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.0.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.0.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V4.0.2';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V4.0.2';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V4.0.2';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V4.0.2';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V4.0.2';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V4.0.2';
+} from './health-core.js?v=V5.0.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.0.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.0.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.0.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.0.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.0.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -128,7 +128,7 @@ let fxRate = null;
 // 前端預期的 portfolio-performance 引擎版本，必須等於那支 Edge Function 的 FN_VERSION。
 // 只有真的改了 supabase/functions/portfolio-performance/ 才要動（兩邊改成當次的 APP_VERSION，
 // 再部署）；單純的前端改版不用重新部署它。tests/app-version.test.mjs 用原始碼指紋擋漏改。
-const PERFORMANCE_ENGINE_VERSION = 'V3.54.0';
+const PERFORMANCE_ENGINE_VERSION = 'V5.0.0';
 // 日圓存款的 JPY/TWD。只有 refresh-tw-quotes 算得出來（USD/TWD ÷ USD/JPY），
 // 前端從日圓那一列的 fx_rate_twd 讀回來，給編輯表單即時換算用。
 let jpyRate = null;
@@ -326,6 +326,31 @@ function writeYearlyCache(owner, yearly) {
   } catch { /* 空間不夠或 storage 被關：下次照舊等線上算完 */ }
 }
 
+// 每年損益換成跟股票摘要卡同一套口徑（V5.0.0，屋主 2026-12-11「台股賺的錢＋美股賺的錢 × 當天匯率」）：
+// 每年 = 台股損益（台幣）＋ 美股損益（美金）× 今天匯率，不再拆匯差；最後一年（進行中）的期末市值
+// 換成畫面上的即時市值，快照日之後才發生的交易也扣進來。這樣每年加總 = 摘要卡的台幣綜合損益。
+// 以前圖用交易當天市場匯率含匯差、台股還停在 Yahoo 前一天收盤，2026-12-11 兩邊差了 122 萬。
+// 引擎還沒部署新版（沒有 usProfitUsd）時照舊顯示。
+function yearlyOnLocalBasis(owner, yearly) {
+  if (!Array.isArray(yearly) || !yearly.length || !yearly.every(row => Number.isFinite(Number(row.usProfitUsd)))) return yearly ?? [];
+  const rate = toFiniteNumber(fxRate);
+  const rows = yearly.map(row => {
+    const twProfit = toFiniteNumber(row.profit) - toFiniteNumber(row.usProfitTwd);
+    return { ...row, profit: twProfit + toFiniteNumber(row.usProfitUsd) * rate, currencyProfit: 0 };
+  });
+  const last = rows.at(-1);
+  if (!ledgerLoaded || String(last.endDate).endsWith('-12-31')) return rows;
+  const { tw, us } = portfolioModelFor(owner);
+  const lateFlow = portfolioStocks.filter(stock => stock.ownerScope === owner)
+    .flatMap(stock => (stock.transactions ?? []).filter(tx => tx.date > last.endDate)
+      .map(tx => -toFiniteNumber(tx.amount) * (stock.currency === 'USD' ? rate : 1)))
+    .reduce((sum, amount) => sum + amount, 0);
+  const liveShift = (tw.currentValueTwd - toFiniteNumber(last.endTwTwd))
+    + (toFiniteNumber(us.currentValueNative) - toFiniteNumber(last.endUsUsd)) * rate - lateFlow;
+  rows[rows.length - 1] = { ...last, profit: last.profit + liveShift };
+  return rows;
+}
+
 // 每年股票損益：portfolio-performance 回傳的 yearly（每個人各一份）；家庭頁把兩個人同一年的加起來。
 function yearlyTrendRows(scope) {
   const scopes = scope === 'family' ? ['husband', 'wife'] : [scope];
@@ -344,8 +369,8 @@ function yearlyTrendRows(scope) {
     return { state: 'engine' };
   }
   const byYear = new Map();
-  for (const yearly of yearlies) {
-    for (const row of yearly) {
+  for (const [index, yearly] of yearlies.entries()) {
+    for (const row of yearlyOnLocalBasis(scopes[index], yearly)) {
       const year = byYear.get(row.year) ?? { year: row.year, profit: 0, currencyProfit: 0, capital: 0, endDate: row.endDate };
       year.profit += toFiniteNumber(row.profit);
       year.currencyProfit += toFiniteNumber(row.currencyProfit);
@@ -445,7 +470,8 @@ function yearlyTrendBody(scope) {
   }).join('');
   const totalFx = rows.reduce((sum, row) => sum + row.currencyProfit, 0);
   const signedMoney = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
-  const legend = percentMode ? ''
+  // V5.0.0 起每年損益跟摘要卡一樣不拆匯差（全部是 0），圖例就不放；舊引擎的結果才有匯差那段。
+  const legend = percentMode || Math.abs(totalFx) < 0.5 ? ''
     : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span><small>其中匯差 ${signedMoney(totalFx)}</small></div>`;
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
   return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;

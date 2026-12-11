@@ -106,3 +106,17 @@ test('只有台股的年份：匯差是 0，股價損益就是全部', () => {
   assert.equal(row.currencyProfit, 0);
   assert.equal(row.priceProfit, 20_000);
 });
+
+test('每年拆出台股／美股原幣損益與期末市值，給前端換成摘要卡口徑（V5.0.0）', () => {
+  const snapshots = [
+    { date: '2025-12-31', twTwd: 100_000, usTwd: 310_000, usUsd: 10_000, flow: {} },
+    { date: '2026-06-30', twTwd: 120_000, usTwd: 363_000, usUsd: 11_000, flow: {} },
+  ];
+  const flows = { '2026-03-02': { twTwd: 5_000, usTwd: 0, usUsd: 0 } };
+  const y2026 = yearlyProfit({ snapshots, flows, fxHistory: [{ date: '2026-06-30', rate: 33 }] }).find(row => row.year === 2026);
+  assert.equal(y2026.usProfitUsd, 1_000);
+  assert.equal(y2026.usProfitTwd, 53_000);
+  assert.equal(y2026.profit - y2026.usProfitTwd, 15_000, '台股損益 = 120k − 100k − 5k');
+  assert.equal(y2026.endTwTwd, 120_000);
+  assert.equal(y2026.endUsUsd, 11_000);
+});
