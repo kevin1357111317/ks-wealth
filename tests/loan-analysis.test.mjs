@@ -5,12 +5,12 @@ import test from 'node:test';
 const app = await readFile(new URL('../app-v3.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../portfolio.css', import.meta.url), 'utf8');
 const loanUiFix = await readFile(new URL('../loan-ui-fix.js', import.meta.url), 'utf8');
-const migration = await readFile(new URL('../supabase/migrations/20260907100000_loan_analysis.sql', import.meta.url), 'utf8');
-const futureBank = await readFile(new URL('../supabase/migrations/20260908090000_future_bank_verified_loan.sql', import.meta.url), 'utf8');
-const ctbcTopupFees = await readFile(new URL('../supabase/migrations/20260908180000_correct_ctbc_topup_fees.sql', import.meta.url), 'utf8');
-const clearedClosedRates = await readFile(new URL('../supabase/migrations/20260908210000_clear_closed_personal_loan_rates.sql', import.meta.url), 'utf8');
-const runlongMortgage = await readFile(new URL('../supabase/migrations/20260908220000_add_runlong_mortgage.sql', import.meta.url), 'utf8');
-const runlongMortgageFee = await readFile(new URL('../supabase/migrations/20260908230000_add_runlong_mortgage_fee.sql', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../supabase/migrations_archive/20260907100000_loan_analysis.sql', import.meta.url), 'utf8');
+const futureBank = await readFile(new URL('../supabase/migrations_archive/20260908090000_future_bank_verified_loan.sql', import.meta.url), 'utf8');
+const ctbcTopupFees = await readFile(new URL('../supabase/migrations_archive/20260908180000_correct_ctbc_topup_fees.sql', import.meta.url), 'utf8');
+const clearedClosedRates = await readFile(new URL('../supabase/migrations_archive/20260908210000_clear_closed_personal_loan_rates.sql', import.meta.url), 'utf8');
+const runlongMortgage = await readFile(new URL('../supabase/migrations_archive/20260908220000_add_runlong_mortgage.sql', import.meta.url), 'utf8');
+const runlongMortgageFee = await readFile(new URL('../supabase/migrations_archive/20260908230000_add_runlong_mortgage_fee.sql', import.meta.url), 'utf8');
 
 test('loan analysis remains available among per-owner analysis destinations', () => {
   assert.match(app, /data-open-loans/);
