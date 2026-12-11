@@ -155,11 +155,15 @@ export function calculateStockMetrics(stock, fxRate, today = localIsoDate()) {
   const returnBaseTwd = netInvestedTwd > EPSILON ? netInvestedTwd : purchaseCostTwd;
   const returnBaseNative = netInvestedNative > EPSILON ? netInvestedNative : purchaseCostNative;
   const stockProfitTwd = stock.currency === 'USD' ? profitNative * number(fxRate) : profitNative;
+  const localTwd = values => Object.fromEntries(Object.entries(values).map(([key, value]) =>
+    [key.replace(/Native$/, 'LocalTwd'), stock.currency === 'USD' ? value * number(fxRate) : value]));
   return {
     ...stock, shares, price, currentValueNative, currentValueTwd,
     netInvestedTwd, netInvestedNative, purchaseCostTwd, purchaseCostNative,
     dividendsTwd, dividendsNative,
     profitTwd, profitNative, stockProfitTwd, fxImpactTwd: profitTwd - stockProfitTwd,
+    // 美股明細的台幣顯示：美金數字 × 今日匯率（本幣口徑，跟 stockProfitTwd 同一套）。
+    ...localTwd({ realizedNative, unrealizedNative: currentValueNative - remainingCostNative, dividendsNative }),
     realizedTwd, realizedNative,
     unrealizedTwd: currentValueTwd - remainingCostTwd,
     unrealizedNative: currentValueNative - remainingCostNative,

@@ -539,7 +539,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   });
 
 
-  await t.test('美股分析摘要用台幣（美金 × 今天匯率），個股卡片仍是 USD', async () => {
+  await t.test('美股分析摘要、個股卡片與明細都用台幣（美金 × 今天匯率），只有股價留 USD', async () => {
     await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-us');
@@ -578,7 +578,9 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     const meta = await page.textContent('.portfolioStockMeta');
     assert.match(meta, /累計損益/);
     assert.match(meta, /XIRR 年化/);
-    assert.match(meta, /US\$/);
+    // 屋主 2026-12-12「都改成台幣」（V5.1.1）：個股卡片的損益也換台幣
+    assert.match(meta, /NT\$/);
+    assert.doesNotMatch(meta, /US\$/);
     assert.doesNotMatch(meta, /台幣總損益|匯率影響/);
 
     await page.click('[data-portfolio-stock]');
@@ -586,8 +588,12 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     for (const label of ['已實現損益', '未實現損益', '累計股息', '目前股價']) {
       assert.match(detail, new RegExp(label));
     }
-    assert.match(detail, /US\$/);
-    assert.doesNotMatch(detail, /NT\$|台幣|匯率影響/);
+    // 已實現／未實現／股息換台幣；目前股價是報價，維持 US$
+    assert.match(detail, /已實現損益[+−]NT\$/);
+    assert.match(detail, /未實現損益[+−]NT\$/);
+    assert.match(detail, /累計股息NT\$/);
+    assert.match(detail, /目前股價[^U]*US\$/);
+    assert.doesNotMatch(detail, /台幣|匯率影響/);
     await page.goBack();
     await page.waitForSelector('[data-add-ready]');
   });
