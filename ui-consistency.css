@@ -419,12 +419,13 @@ button,select{font-size:var(--type-control)}
 .portfolioView{gap:.75rem}
 .portfolioView>.seg{padding:.1875rem;border-radius:.75rem}
 .portfolioView>.seg button{min-height:2rem;border-radius:.5625rem;font-size:.8125rem}
-/* 摘要卡：說明固定留兩行（最多兩行），全部／台股／美股切換時四張卡一樣高 */
+/* 摘要卡：說明小字拿掉後只剩一行附註（檔數、報酬率），單行不換行、不預留空行；
+   同一排兩張卡由 grid 自動等高，全部／台股／美股的附註都是一行，切換不跳 */
 .portfolioSummary{gap:.5rem}
 .portfolioMetric{padding:.625rem .75rem}
 .portfolioMetric span{font-size:.75rem}
 .portfolioMetric b{margin-top:.125rem}
-.portfolioMetric small{display:-webkit-box;min-height:2.4em;margin-top:.125rem;overflow:hidden;font-size:.6875rem;line-height:1.2;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.portfolioMetric small{margin-top:.125rem;overflow:hidden;font-size:.6875rem;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
 /* 持股分布：圖例固定留八列（前七檔＋其他），切個股／台美、換市場都不跳 */
 .portfolioAllocation{padding:.875rem 1rem}
 .portfolioAllocation .panelTitle{min-height:1.75rem;margin-bottom:.5rem}
@@ -452,3 +453,9 @@ button,select{font-size:var(--type-control)}
 .stockOverview .overviewActions .distributionToggle,.stockOverview .overviewActions .trendToggle{min-height:1.75rem;min-width:2.5rem;padding:0 .5rem;border-radius:.5625rem;font-size:.75rem}
 .yearlyPane .trendChange{margin-top:.5rem}
 .yearlyPane .trendYearlyNote{font-size:.625rem;line-height:1.4}
+
+/* 股票分析摘要：附註（檔數、報酬率）放在標題同一行右邊，卡片只剩兩行、沒有空白 */
+.stockSummary .portfolioMetric{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;align-content:center}
+.stockSummary .portfolioMetric span{grid-area:1/1}
+.stockSummary .portfolioMetric small{grid-area:1/2;margin:0;text-align:right}
+.stockSummary .portfolioMetric b{grid-area:2/1/3/3}

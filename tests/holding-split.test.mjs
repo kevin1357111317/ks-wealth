@@ -67,6 +67,9 @@ syncTrigger('台積電'); syncTrigger('QQQ');`;
   const heights = () => page.evaluate(() => ['.portfolioSummary', '.portfolioAllocation']
     .map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().height * 10) / 10));
   const baseline = await heights();
+  // 摘要卡只剩兩行（標題｜附註、數字），不留空白（V4.0.2）
+  const tallest = await page.$$eval('.portfolioSummary .portfolioMetric', nodes => Math.max(...nodes.map(node => node.getBoundingClientRect().height)));
+  assert.ok(tallest <= 64, `摘要卡最高 ${tallest}px`);
   assert.equal(await page.locator('.portfolioAllocation [data-yearly-card]').count(), 1, '每年損益在同一張卡裡');
   assert.equal(await page.locator('section[data-yearly-card]').count(), 0, '不再是獨立的一張卡');
   await page.click('[data-stock-overview-view="yearly"]');
