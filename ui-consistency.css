@@ -413,3 +413,29 @@ button,select{font-size:var(--type-control)}
 .overviewCard .legendRow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .overviewCard .legendRow b{font-size:.6875rem}
 .overviewCard .trendChange{height:1.25rem;margin:.4375rem 0 .3125rem;align-items:center;line-height:1.25rem;overflow:hidden}
+
+/* 分析頁同一套「一眼看完」（屋主 2026-12-11，接在首頁之後）：
+   頂端分頁鈕縮小、摘要卡收緊、持股分布切換時高度不變。 */
+.portfolioView{gap:.75rem}
+.portfolioView>.seg{padding:.1875rem;border-radius:.75rem}
+.portfolioView>.seg button{min-height:2rem;border-radius:.5625rem;font-size:.8125rem}
+/* 摘要卡：說明固定留兩行（最多兩行），全部／台股／美股切換時四張卡一樣高 */
+.portfolioSummary{gap:.5rem}
+.portfolioMetric{padding:.625rem .75rem}
+.portfolioMetric span{font-size:.75rem}
+.portfolioMetric b{margin-top:.125rem}
+.portfolioMetric small{display:-webkit-box;min-height:2.4em;margin-top:.125rem;overflow:hidden;font-size:.6875rem;line-height:1.2;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* 持股分布：圖例固定留八列（前七檔＋其他），切個股／台美、換市場都不跳 */
+.portfolioAllocation{padding:.875rem 1rem}
+.portfolioAllocation .panelTitle{min-height:1.75rem;margin-bottom:.5rem}
+.portfolioAllocation .panelTitle h2,.yearlyCard .trendHead h2{margin:0;font-size:var(--type-card-title)}
+.portfolioAllocation .distributionActions span{font-size:.75rem}
+.portfolioAllocation .distributionToggle,.yearlyCard .trendToggle{min-height:1.75rem;min-width:2.5rem;padding:0 .5rem;border-radius:.5625rem;font-size:.75rem}
+.portfolioAllocation .allocation{grid-template-columns:7.5rem minmax(0,1fr);gap:.875rem;height:8.5rem}
+.portfolioAllocation .donut{width:7.5rem;height:7.5rem}
+.portfolioAllocation .donut:after{inset:1.5rem;font-size:.625rem}
+.portfolioAllocation .legend{grid-auto-rows:1.0625rem;align-content:center;gap:0}
+.portfolioAllocation .legendRow{gap:.375rem;font-size:.75rem;line-height:1.0625rem}
+.portfolioAllocation .legendRow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.portfolioAllocation .legendRow b{font-size:.75rem}
+.yearlyCard{padding:.875rem 1rem}

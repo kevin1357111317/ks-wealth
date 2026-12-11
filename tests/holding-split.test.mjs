@@ -55,7 +55,18 @@ syncTrigger('台積電'); syncTrigger('QQQ');`;
 
   assert.match(await page.textContent('.portfolioAllocation'), /持股分布.*2 檔/s);
   assert.equal(await page.textContent('[data-holding-toggle]'), '台美');
+  // 切個股／台美、換全部／台股／美股，摘要卡與持股分布卡高度都不能跳（屋主 2026-12-11）
+  const heights = () => page.evaluate(() => ['.portfolioSummary', '.portfolioAllocation']
+    .map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().height * 10) / 10));
+  const baseline = await heights();
   await page.click('[data-holding-toggle]');
+  assert.deepEqual(await heights(), baseline, '切台美');
+  await page.click('[data-portfolio-market="台股"]');
+  assert.deepEqual(await heights(), baseline, '台股分頁');
+  await page.click('[data-portfolio-market="美股"]');
+  assert.deepEqual(await heights(), baseline, '美股分頁');
+  await page.click('[data-portfolio-market="all"]');
+  assert.ok(await page.$eval('[data-portfolio-market="all"]', node => node.getBoundingClientRect().height) <= 34, '市場分頁鈕要小');
   const text = await page.textContent('.portfolioAllocation');
   // 台積電 10 × 2,400 = 24,000；QQQ 1 × 717.67 × 31.7 = 22,750 → 51.3% / 48.7%
   assert.match(text, /台美股比例.*台股.*51\.3%.*美股.*48\.7%/s, text);
