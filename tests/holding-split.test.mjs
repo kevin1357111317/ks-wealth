@@ -54,12 +54,12 @@ syncTrigger('台積電'); syncTrigger('QQQ');`;
   await page.waitForSelector('.portfolioAllocation');
 
   assert.match(await page.textContent('.portfolioAllocation'), /持股分布.*2 檔/s);
-  // 台幣綜合損益含匯差（屋主 2026-12-11）：QQQ 買進時 US$600 = NT$18,000（匯率 30），今天 31.7。
-  // 市值 24,000 + 717.67 × 31.7 = 46,750.1；淨投入 20,000 + 18,000 → 損益 8,750。
-  // 舊的本幣口徑把 US$600 用今天匯率換成 19,020，會是 7,730。
+  // 全部分頁用本幣口徑、不含匯差（屋主 2026-12-11 從 V4.0.0 選回）：QQQ 買進 US$600 時市場匯率 30
+  // （私帳 twd 欄 18,000），但美股成本照美金 × 今日匯率 31.7 = 19,020，跟買股當天匯率無關。
+  // 市值 24,000 + 717.67 × 31.7 = 46,750.1；淨投入 20,000 + 19,020 → 損益 7,730（含匯差會是 8,750）。
   const summary = await page.textContent('.portfolioSummary');
-  assert.match(summary, /累計淨投入NT\$ 38,000/);
-  assert.match(summary, /台幣綜合損益NT\$ 8,750/);
+  assert.match(summary, /累計淨投入NT\$ 39,020/);
+  assert.match(summary, /台幣綜合損益NT\$ 7,730/);
   assert.doesNotMatch(summary, /匯差見美金分析|美股以今日匯率換算|考慮實際投入金額與時間/, '說明小字拿掉了');
   assert.equal(await page.textContent('[data-holding-toggle]'), '台美');
   // 切個股／台美、切分布／每年，摘要卡與持股分布卡高度都不能跳（屋主 2026-12-11）。
