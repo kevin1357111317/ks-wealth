@@ -439,3 +439,16 @@ button,select{font-size:var(--type-control)}
 .portfolioAllocation .legendRow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .portfolioAllocation .legendRow b{font-size:.75rem}
 .yearlyCard{padding:.875rem 1rem}
+
+/* 股票分析頁：持股分布｜每年損益合成一張卡（屋主 2026-12-11）。
+   兩頁疊在同一格，沒選的只是看不見，卡片高度固定是兩頁中較高的那頁，切換不跳。 */
+.stockOverview .overviewHead{margin-bottom:0}
+.stockOverviewPanes{display:grid}
+.stockOverviewPane{grid-area:1/1;min-width:0}
+.stockOverviewPane[aria-hidden="true"]{visibility:hidden}
+.stockOverviewPane:first-child{display:flex;flex-direction:column}
+.stockOverviewPane:first-child .allocation{margin:auto 0}
+.stockOverview .overviewCaption{margin:.5rem 0 .375rem}
+.stockOverview .overviewActions .distributionToggle,.stockOverview .overviewActions .trendToggle{min-height:1.75rem;min-width:2.5rem;padding:0 .5rem;border-radius:.5625rem;font-size:.75rem}
+.yearlyPane .trendChange{margin-top:.5rem}
+.yearlyPane .trendYearlyNote{font-size:.625rem;line-height:1.4}
