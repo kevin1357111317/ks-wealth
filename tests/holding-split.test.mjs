@@ -55,16 +55,24 @@ syncTrigger('台積電'); syncTrigger('QQQ');`;
 
   assert.match(await page.textContent('.portfolioAllocation'), /持股分布.*2 檔/s);
   assert.equal(await page.textContent('[data-holding-toggle]'), '台美');
-  // 切個股／台美、換全部／台股／美股，摘要卡與持股分布卡高度都不能跳（屋主 2026-12-11）
+  // 切個股／台美、切分布／每年，摘要卡與持股分布卡高度都不能跳（屋主 2026-12-11）。
+  // 全部分頁的持股分布跟每年損益合成一張卡（兩頁疊在一起，高度取較高的那頁）。
   const heights = () => page.evaluate(() => ['.portfolioSummary', '.portfolioAllocation']
     .map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().height * 10) / 10));
   const baseline = await heights();
+  assert.equal(await page.locator('.portfolioAllocation [data-yearly-card]').count(), 1, '每年損益在同一張卡裡');
+  assert.equal(await page.locator('section[data-yearly-card]').count(), 0, '不再是獨立的一張卡');
+  await page.click('[data-stock-overview-view="yearly"]');
+  assert.deepEqual(await heights(), baseline, '切到每年');
+  assert.equal(await page.locator('[data-holding-toggle]').count(), 0, '每年分頁右上角換成 %');
+  await page.click('[data-stock-overview-view="distribution"]');
   await page.click('[data-holding-toggle]');
   assert.deepEqual(await heights(), baseline, '切台美');
   await page.click('[data-portfolio-market="台股"]');
-  assert.deepEqual(await heights(), baseline, '台股分頁');
+  const single = await heights();
+  assert.equal(single[0], baseline[0], '台股分頁摘要卡同高');
   await page.click('[data-portfolio-market="美股"]');
-  assert.deepEqual(await heights(), baseline, '美股分頁');
+  assert.deepEqual(await heights(), single, '美股分頁跟台股分頁同高');
   await page.click('[data-portfolio-market="all"]');
   assert.ok(await page.$eval('[data-portfolio-market="all"]', node => node.getBoundingClientRect().height) <= 34, '市場分頁鈕要小');
   const text = await page.textContent('.portfolioAllocation');
