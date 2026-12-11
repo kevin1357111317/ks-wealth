@@ -53,8 +53,10 @@ db.net_worth_history = ${JSON.stringify(history)};`;
   const browser = await chromium.launch({ executablePath: BROWSER });
   t.after(async () => { await browser.close(); server.close(); });
 
+  // V3.55.0 起家庭頁的夫妻資產分布搬到趨勢卡上面，700px 高時圖表中線剛好落在底部導覽上、
+  // 手指點到的是導覽列。740px 圖表整張露在導覽列上方，頁面也還捲得動（直向手勢那幾支要捲 >100px）。
   const page = await browser.newPage({
-    viewport: { width: 390, height: 700 }, locale: 'zh-TW', hasTouch: true, isMobile: true,
+    viewport: { width: 390, height: 740 }, locale: 'zh-TW', hasTouch: true, isMobile: true,
   });
   const failures = [];
   page.on('pageerror', error => failures.push(String(error)));

@@ -355,3 +355,42 @@ button,select{font-size:var(--type-control)}
   letter-spacing:.04em;
   pointer-events:none;
 }
+
+/* 一眼看完（屋主 2026-12-11）：首頁與老公／老婆頁收緊留白，讓淨資產、夫妻分布與各分類金額
+   在第一個畫面就看得到。只動間距與排列，資料與互動不變。 */
+.content{gap:.75rem}
+.portfolioHero{padding:1rem 1.125rem}
+.portfolioHero .bigMoney{margin:.25rem 0 .75rem}
+.overviewCard{padding:.875rem 1rem}
+
+/* 夫妻資產分布：兩格並排，上面一條比例條 */
+.ownerPanel{padding:.875rem 1rem}
+.ownerPanel .panelTitle{margin-bottom:.5rem}
+.ownerPanel .panelTitle h2{margin:0;font-size:var(--type-card-title)}
+.ownerSplit{display:flex;height:.5rem;margin-bottom:.625rem;overflow:hidden;border-radius:999px;background:#ece5d8}
+.ownerSplit i{display:block;height:100%}
+.ownerSplit .husband{background:var(--color-owner-husband)}
+.ownerSplit .wife{background:var(--color-owner-wife)}
+.ownerPanel .ownerGrid{grid-template-columns:1fr 1fr;gap:.5rem}
+.ownerPanel .ownerTile{gap:.125rem;padding:.5rem .75rem;border-radius:.875rem}
+.ownerPanel .ownerTile b{font-size:clamp(.8125rem,3.6vw,.9375rem)}
+.ownerPanel .ownerTile:first-child span{color:var(--color-owner-husband)}
+.ownerPanel .ownerTile:last-child span{color:var(--color-owner-wife)}
+
+/* 資產／負債切換與分類清單：分類併成一張清單，每列帶佔比與比例條 */
+.analysisEntry{margin-bottom:0}
+.personSeg{margin:0}
+.personSeg button{min-height:2.5rem}
+.categoryList{gap:0}
+.categoryGroup{border-radius:0;box-shadow:none}
+.categoryGroup+.categoryGroup{border-top:0}
+.categoryGroup:first-child{border-radius:1.25rem 1.25rem 0 0}
+.categoryGroup:last-child{border-radius:0 0 1.25rem 1.25rem}
+.categoryGroup:only-child{border-radius:1.25rem}
+.categoryHead{position:relative;min-height:3.5rem;padding:.625rem 1rem .75rem}
+.categoryHead>div:first-child{gap:.125rem}
+.categoryHead::after{position:absolute;left:1rem;bottom:.375rem;width:calc((100% - 2rem) * var(--share, 0) / 100);height:.1875rem;border-radius:999px;background:#e8b84f;content:'';opacity:.75}
+.categoryFigure{display:grid;justify-items:end;gap:.0625rem}
+.categoryShare{color:var(--color-text-secondary);font-size:var(--type-meta);font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.categoryTotal{gap:.5rem}
+.categoryTotal i{font-size:1.125rem}

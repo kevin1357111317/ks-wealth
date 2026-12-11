@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V3.54.3';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.54.3';
-import { calculateUsd } from './usd-core.js?v=V3.54.3';
-import { calculateGold } from './gold-core.js?v=V3.54.3';
-import { calculateLoanCashflow } from './loan-core.js?v=V3.54.3';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.54.3';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.54.3';
+} from './financial-core.js?v=V3.55.0';
+import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V3.55.0';
+import { calculateUsd } from './usd-core.js?v=V3.55.0';
+import { calculateGold } from './gold-core.js?v=V3.55.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V3.55.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V3.55.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V3.55.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V3.54.3';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.54.3';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.54.3';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.54.3';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V3.54.3';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.54.3';
+} from './health-core.js?v=V3.55.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V3.55.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V3.55.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V3.55.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V3.55.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V3.55.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -1507,14 +1507,14 @@ function dashboard() {
   const wife = summary('wife');
   const husbandShare = family.totalAssets ? husband.totalAssets / family.totalAssets * 100 : 0;
   const wifeShare = family.totalAssets ? wife.totalAssets / family.totalAssets * 100 : 0;
-  const ownerDistribution = `<section class="panel"><div class="panelTitle"><div><h2>夫妻資產分布</h2></div></div><div class="ownerGrid"><div class="ownerTile"><span>老公資產</span><b>NT$ ${formatNumber(husband.totalAssets)}</b><small>占家庭資產 ${husbandShare.toFixed(1)}%</small></div><div class="ownerTile"><span>老婆資產</span><b>NT$ ${formatNumber(wife.totalAssets)}</b><small>占家庭資產 ${wifeShare.toFixed(1)}%</small></div></div></section>`;
+  const ownerDistribution = `<section class="panel ownerPanel"><div class="panelTitle"><div><h2>夫妻資產分布</h2></div></div><div class="ownerSplit" role="img" aria-label="老公 ${husbandShare.toFixed(1)}%、老婆 ${wifeShare.toFixed(1)}%"><i class="husband" style="width:${husbandShare.toFixed(2)}%"></i><i class="wife" style="width:${wifeShare.toFixed(2)}%"></i></div><div class="ownerGrid"><div class="ownerTile"><span>老公資產</span><b>NT$ ${formatNumber(husband.totalAssets)}</b><small>占家庭資產 ${husbandShare.toFixed(1)}%</small></div><div class="ownerTile"><span>老婆資產</span><b>NT$ ${formatNumber(wife.totalAssets)}</b><small>占家庭資產 ${wifeShare.toFixed(1)}%</small></div></div></section>`;
 
   const distributionKind = distributionMode.dashboard;
   const distributionRows = distributionKind === 'asset' ? family.assets : family.liabilities;
   const distributionTotal = distributionKind === 'asset' ? family.totalAssets : family.totalLiabilities;
   const distributionTitle = distributionKind === 'asset' ? '家庭資產分布' : '家庭負債分布';
 
-  shell(`<section class="portfolioHero"><div class="heroLabel"><span>家庭淨資產</span><span>老公＋老婆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(family.netWorth)}</div><div class="miniStats"><div><span>家庭總資產</span><b>NT$ ${formatNumber(family.totalAssets)}</b></div><div><span>家庭總負債</span><b>NT$ ${formatNumber(family.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(familyTrendRows(family.netWorth), 'family')}${ownerDistribution}<nav class="analysisEntry familyEntry" aria-label="家庭功能"><button data-open-property aria-label="房子">房子</button></nav>`, '家庭');
+  shell(`<section class="portfolioHero"><div class="heroLabel"><span>家庭淨資產</span><span>老公＋老婆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(family.netWorth)}</div><div class="miniStats"><div><span>家庭總資產</span><b>NT$ ${formatNumber(family.totalAssets)}</b></div><div><span>家庭總負債</span><b>NT$ ${formatNumber(family.totalLiabilities)}</b></div></div></section>${ownerDistribution}${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(familyTrendRows(family.netWorth), 'family')}<nav class="analysisEntry familyEntry" aria-label="家庭功能"><button data-open-property aria-label="房子">房子</button></nav>`, '家庭');
   // 房子帳是全家共用的，入口放在家庭頁最下面，不放在老公／老婆的分析入口裡（屋主 2026-11-04 指定）。
   root.querySelector('[data-open-property]').onclick = () => openAnalysis('property', 'husband');
 }
@@ -1561,7 +1561,10 @@ function groupedCards(list, ownerScope, kind) {
     const key = encodeURIComponent(`${ownerScope}|${kind}|${category}`);
     const groupTotal = rows.reduce((sum, item) => sum + item.amount_twd, 0);
     const open = openGroups.has(key);
-    return `<section class="categoryGroup ${open ? 'open' : ''}"><button class="categoryHead" data-group="${key}"><div><span>${escapeHtml(category)}</span><small>${rows.length} 筆</small></div><div class="categoryTotal"><b>NT$ ${formatNumber(groupTotal)}</b><i>⌄</i></div></button>${open ? `<div class="categoryItems">${rows.map(item => itemCard(item, total)).join('')}</div>` : ''}</section>`;
+    // 佔比與底下那條比例條：不用展開就看得出錢主要在哪一類（屋主 2026-12-11「一眼看到」）。
+    const share = total > 0 ? Math.max(0, Math.min(100, groupTotal / total * 100)) : 0;
+    const shareLabel = share > 0 && share < 0.1 ? '&lt;0.1' : share.toFixed(1);
+    return `<section class="categoryGroup ${open ? 'open' : ''}"><button class="categoryHead" data-group="${key}" style="--share:${share.toFixed(2)}"><div><span>${escapeHtml(category)}</span><small>${rows.length} 筆</small></div><div class="categoryTotal"><div class="categoryFigure"><b>NT$ ${formatNumber(groupTotal)}</b><em class="categoryShare">${shareLabel}%</em></div><i>⌄</i></div></button>${open ? `<div class="categoryItems">${rows.map(item => itemCard(item, total)).join('')}</div>` : ''}</section>`;
   }).join('');
 }
 
@@ -2708,13 +2711,12 @@ function personPage(ownerScope) {
   const totals = summary(ownerScope);
   const kind = pageKind[ownerScope];
   const list = kind === 'asset' ? totals.assets : totals.liabilities;
-  const total = kind === 'asset' ? totals.totalAssets : totals.totalLiabilities;
   const name = ownerScope === 'husband' ? '老公' : '老婆';
   const distributionKind = distributionMode[ownerScope];
   const distributionRows = distributionKind === 'asset' ? totals.assets : totals.liabilities;
   const distributionTotal = distributionKind === 'asset' ? totals.totalAssets : totals.totalLiabilities;
   const distributionTitle = `${name}${distributionKind === 'asset' ? '資產' : '負債'}分布`;
-  shell(`<section class="portfolioHero"><div class="heroLabel"><span>${name}淨資產</span><span>${totals.assets.length + totals.liabilities.length} 筆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(totals.netWorth)}</div><div class="miniStats"><div><span>資產總額</span><b>NT$ ${formatNumber(totals.totalAssets)}</b></div><div><span>負債總額</span><b>NT$ ${formatNumber(totals.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(personalTrendRows(ownerScope, totals.netWorth), ownerScope)}${analysisEntry()}<div class="seg personSeg" id="personSeg"><button data-kind="asset" class="${kind === 'asset' ? 'on' : ''}">資產</button><button data-kind="liability" class="${kind === 'liability' ? 'on' : ''}">負債</button></div><div class="sectionHead"><span>${kind === 'asset' ? '投資與資產' : '貸款與負債'}</span><b>NT$ ${formatNumber(total)}</b></div><div class="categoryList">${list.length ? groupedCards(list, ownerScope, kind) : `<div class="empty"><div><b>目前沒有${kind === 'asset' ? '資產' : '負債'}資料</b></div></div>`}</div>`, name, true);
+  shell(`<section class="portfolioHero"><div class="heroLabel"><span>${name}淨資產</span><span>${totals.assets.length + totals.liabilities.length} 筆</span></div><div class="bigMoney${quoteValuePulseUntil > Date.now() ? ' quoteChanged' : ''}">${formatMoney(totals.netWorth)}</div><div class="miniStats"><div><span>資產總額</span><b>NT$ ${formatNumber(totals.totalAssets)}</b></div><div><span>負債總額</span><b>NT$ ${formatNumber(totals.totalLiabilities)}</b></div></div></section>${overviewView === 'distribution' ? distributionPanel(distributionRows, distributionTotal, distributionTitle, distributionKind, true) : trendChart(personalTrendRows(ownerScope, totals.netWorth), ownerScope)}${analysisEntry()}<div class="seg personSeg" id="personSeg"><button data-kind="asset" class="${kind === 'asset' ? 'on' : ''}">資產</button><button data-kind="liability" class="${kind === 'liability' ? 'on' : ''}">負債</button></div><div class="categoryList">${list.length ? groupedCards(list, ownerScope, kind) : `<div class="empty"><div><b>目前沒有${kind === 'asset' ? '資產' : '負債'}資料</b></div></div>`}</div>`, name, true);
 
   root.querySelector('#personSeg').onclick = event => {
     const button = event.target.closest('[data-kind]');
