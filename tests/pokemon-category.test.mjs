@@ -70,6 +70,9 @@ ${item('pika', '寶可夢卡牌', 'Pikachu', 3500, { average_cost: 9500, native_
   // 分類標題只寫筆數，不顯示合計損益（屋主 2026-11-11：外面不用顯示）；損益只在每張卡上
   const head = await page.textContent('.categoryHead:has-text("寶可夢卡牌") small');
   assert.equal(head.trim(), '3 筆');
+  // 分類列不用展開就看得到佔比（V3.55.0）：59,500 / 60,100 = 99.0%
+  assert.equal((await page.textContent('.categoryHead:has-text("寶可夢卡牌") .categoryShare')).trim(), '99.0%');
+  assert.equal((await page.textContent('.categoryHead:has-text("其他") .categoryShare')).trim(), '0.2%');
   await page.click('.categoryHead:has-text("寶可夢卡牌")');
   await page.waitForSelector('.itemCard[data-id="ray"]');
   const ray = await page.textContent('.itemCard[data-id="ray"] .compactMeta');

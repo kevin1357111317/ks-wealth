@@ -152,6 +152,9 @@ db.property_expenses.push(
   // 家庭頁最下面那一塊
   const last = await page.$eval('main.content', main => [...main.children].filter(node => !node.matches('.appVersionFooter')).at(-1)?.matches('.familyEntry'));
   assert.ok(last, '房子入口在家庭頁最下面');
+  // 夫妻資產分布緊接在淨資產卡下面，開 App 第一個畫面就看得到（V3.55.0）
+  const familyOrder = await page.$eval('main.content', main => [...main.children].slice(0, 2).map(node => node.classList.contains('ownerPanel') ? 'owner' : node.classList.contains('portfolioHero') ? 'hero' : node.className));
+  assert.deepEqual(familyOrder, ['hero', 'owner']);
   await page.click('[data-open-property]');
   await page.waitForSelector('.propertySeg');
 
