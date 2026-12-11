@@ -28,3 +28,17 @@ test('貸款月份摘要使用共用批次請求與 single-flight', async () => 
   assert.match(source, /loadRemainingMonthBatch/);
   assert.doesNotMatch(source, /owners\.flatMap/);
 });
+
+test('migrations/ 從 production baseline 起算，舊檔只留在 archive', async () => {
+  const files = (await readdir(join(REPO, 'supabase/migrations'))).filter(name => name.endsWith('.sql')).sort();
+  assert.equal(files[0], '20261211000000_production_baseline.sql');
+  const archived = new Set(await readdir(join(REPO, 'supabase/migrations_archive')));
+  for (const name of files) assert.equal(archived.has(name), false, `${name} 同時出現在 archive`);
+});
+
+test('baseline 只有 schema，不帶任何資料列', async () => {
+  const sql = await readFile(join(REPO, 'supabase/migrations/20261211000000_production_baseline.sql'), 'utf8');
+  // 函式本體裡的 insert/update 是程式邏輯；要擋的是頂層、直接寫資料的語句
+  const topLevel = sql.split(/\$function\$[\s\S]*?\$function\$/).join('');
+  assert.doesNotMatch(topLevel, /^\s*(insert\s+into|update\s+\S+\s+set|delete\s+from|copy\s)/im);
+});

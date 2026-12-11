@@ -29,7 +29,7 @@ const PREFIX = /^(TPE:|TWO:|NASDAQ:|NYSEARCA:|NYSE:)/i;
 const QUOTES = { 'TPE:2330': 2400, 'TPE:2317': 200, 'NASDAQ:QQQ': 717.67 };
 const FX = 31.7;
 
-// 對應 supabase/migrations/20260903000000_integrate_klfan_portfolio.sql 裡的
+// 對應 supabase/migrations_archive/20260903000000_integrate_klfan_portfolio.sql 裡的
 // sync_klfan_financial_item()：股數為零而且還沒有列時不建列。
 function syncTrigger(key) {
   const stock = db.klfan_stocks.find(s => s.key === key);
@@ -53,7 +53,7 @@ function syncTrigger(key) {
   else db.financial_items.push({ id: `fi-${key}`, sort_order: 99, notes: null, ...patch });
 }
 
-// 對應 supabase/migrations/20260908100000_loan_autopay.sql 的 apply_due_loan_payments()：
+// 對應 supabase/migrations_archive/20260908100000_loan_autopay.sql 的 apply_due_loan_payments()：
 // 銀行用 actual/365，利息 = 餘額 × 年利率 × 相隔天數 ÷ 365，本金 = 月付 − 利息；
 // 寬限期內本金一律 0。只有 entry_type='payment' 的列算還款，撥款與開辦費不扣。
 // 同一期扣過就不再扣（applied_at 不是 null 就跳過）。

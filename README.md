@@ -25,7 +25,7 @@
 - 影像健檢會保留結構化發現；首頁只優先顯示報告明確建議就醫確認或會影響後續決策的項目
 - 不同院所的同義檢驗會沿用同一指標鍵，讓跨年度趨勢保持連續
 - `supabase/functions/`：市場行情與每日快照等後端 Edge Functions
-- `supabase/migrations/`：已套用或用來重建正式 schema 的 migration 歷史
+- `supabase/migrations/`：從 production 生成的 schema baseline（2026-12-11）與之後的 migration；舊檔在 `supabase/migrations_archive/`，只供參考
 - `supabase/proposals/`：不可直接執行的歷史提案與研究筆記
 
 `app.js` 與 `style.css` 是舊版保留檔案，目前沒有被正式 `index.html` 引用。

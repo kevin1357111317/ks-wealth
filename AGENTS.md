@@ -26,7 +26,7 @@
 - `incremental patch` 是最小修改的開發方法，不代表 SemVer PATCH；小 diff 也可能是 MAJOR，大 refactor 若完全相容也不必升 MAJOR。
 - 前端 runtime 異動要更新 `index.html` 的快取版本；產品正式出貨同步更新三處 App 版號。
 - 完整測試使用 `node --test --test-concurrency=1 tests/*.test.mjs`；涉及金額的修正要確認移除修正後測試會失敗，並重新核對原始資料。
-- 任何 Supabase 操作前先核對 Production migration history；同一時間只由一位協作者部署 migration。提案放 `supabase/proposals/`，不得混進 `supabase/migrations/`。
+- 任何 Supabase 操作前先核對 Production migration history；同一時間只由一位協作者部署 migration。提案放 `supabase/proposals/`，不得混進 `supabase/migrations/`。`supabase/migrations/` 從 `20261211000000_production_baseline.sql` 起算，舊檔在 `migrations_archive/` 只供參考、不可重跑（見 `supabase/README.md`）。
 - 改到 `supabase/functions/` 要另外部署 Edge Function（Vercel 不含它）；部署後比對線上原始碼，並確認畫面上該變的數字真的變了，不能只看 App 版號。
 - 等 CI 要用**條件成立才結束的背景 until 迴圈**（curl `actions/runs/<id>/jobs` 直到所有 job `completed`），不要用背景 `sleep` 再戳 —— 背景 sleep 不會擋住自己的回合，會把「只過了十幾秒」誤判成「CI 卡住二十幾分鐘」。細節見 `CLAUDE.md`。
 - 合併前檢查 diff、測試與正式部署；部署後驗證使用者實際操作路徑。

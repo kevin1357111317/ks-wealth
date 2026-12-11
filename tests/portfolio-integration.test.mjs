@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const app = await readFile(new URL('../app-v3.js', import.meta.url), 'utf8');
-const migration = await readFile(new URL('../supabase/migrations/20260903000000_integrate_klfan_portfolio.sql', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../supabase/migrations_archive/20260903000000_integrate_klfan_portfolio.sql', import.meta.url), 'utf8');
 
 test('portfolio is loaded through the authenticated bootstrap RPC', () => {
   assert.match(app, /sb\.rpc\('klfan_bootstrap'\)/);
