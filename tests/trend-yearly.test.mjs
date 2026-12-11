@@ -96,10 +96,11 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   assert.equal(await page.locator('.trendYearlyLegend').count(), 0);
 
   await page.click('[data-trend-toggle]');
-  // 台股、美股分頁不顯示（每年損益是全部部位合計）
+  // 台股、美股分頁也有每年損益（V5.1.0）；這組是舊引擎的資料（沒有分市場的欄位），市場分頁說明引擎還沒更新
   await page.click('[data-portfolio-market="台股"]');
   await page.waitForSelector('[data-portfolio-market="台股"].on');
-  assert.equal(await page.locator('[data-yearly-card]').count(), 0);
+  assert.equal(await page.locator('[data-yearly-card]').count(), 1);
+  assert.equal(await page.getAttribute('[data-yearly-card] .trendYearlyEmpty', 'data-trend-yearly-state'), 'engine');
 
   // 回家庭頁看淨資產卡的分布分頁
   await page.click('[data-tab="dashboard"]');
