@@ -438,10 +438,15 @@ export function yearlyProfit({ snapshots, flows, fxHistory }) {
     let weighted = 0;
     let usFlowTwd = 0;
     let usFlowUsd = 0;
+    let weightedTw = 0;
+    let weightedUsUsd = 0;
     for (const row of flowRows) {
       if (row.date <= periodStart || row.date > periodEnd) continue;
+      const remaining = (dayNumber(periodEnd) - dayNumber(row.date)) / span;
       netFlow += row.amount;
-      weighted += row.amount * (dayNumber(periodEnd) - dayNumber(row.date)) / span;
+      weighted += row.amount * remaining;
+      weightedTw += (row.amount - row.usTwd) * remaining;
+      weightedUsUsd += row.usUsd * remaining;
       usFlowTwd += row.usTwd;
       usFlowUsd += row.usUsd;
     }
@@ -467,6 +472,9 @@ export function yearlyProfit({ snapshots, flows, fxHistory }) {
       usProfitUsd,
       endTwTwd: n(end?.twTwd),
       endUsUsd: n(end?.usUsd),
+      // 台股（台幣）／美股（美金）各自的 Modified Dietz 分母，台股、美股分頁的 % 模式用（V5.1.0）。
+      twCapital: n(start?.twTwd) + weightedTw,
+      usCapitalUsd: n(start?.usUsd) + weightedUsUsd,
       capital,
       returnRate: capital > 0 ? profit / capital : null,
     });

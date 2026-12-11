@@ -32,10 +32,10 @@ db.klfan_transactions.push({ id: 1, stock_key: '台積電', tx_date: '2026-01-05
 db.klfan_transactions.push({ id: 2, stock_key: 'QQQ', tx_date: '2026-01-05', amount: -600, shares: 1, kind: 'trade', twd: -18000 });
 syncTrigger('台積電'); syncTrigger('QQQ');
 // 引擎的每年損益：最後一張快照 12/10，台股市值 22,000、QQQ 650 美元（交易當天匯率 30 → 美股損益 1,500 台幣 / 50 美元）。
-globalThis.__performanceEngine = 'V5.0.0';
+globalThis.__performanceEngine = 'V5.1.0';
 globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValue: 0, endValue: 41_500, netFlow: 38_000,
   profit: 3_500, priceProfit: 2_000, currencyProfit: 1_500, usProfitTwd: 1_500, usProfitUsd: 50,
-  endTwTwd: 22_000, endUsUsd: 650, capital: 38_000, returnRate: 0.092 }];`;
+  endTwTwd: 22_000, endUsUsd: 650, twCapital: 20_000, usCapitalUsd: 600, capital: 38_000, returnRate: 0.092 }];`;
 
   const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
   const server = http.createServer((req, res) => {
@@ -93,7 +93,21 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   await page.click('[data-portfolio-market="台股"]');
   const single = await heights();
   assert.equal(single[0], baseline[0], '台股分頁摘要卡同高');
+  // 台股、美股分頁也是「分布｜每年」（V5.1.0），都用台幣（美股 = 美金 × 今天匯率），累計跟各自的摘要卡一樣。
+  // 台股：3,500 − 1,500 = 2,000，即時 24,000 − 快照 22,000 → 4,000（摘要卡 24,000 − 20,000）。
+  await page.click('[data-stock-overview-view="yearly"]');
+  assert.deepEqual(await heights(), single, '台股切到每年不跳');
+  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+4,000');
+  assert.match(await page.textContent('.portfolioSummary'), /累計損益NT\$ 4,000/);
+  // 美股：50 + (717.67 − 650) = 117.67 美元 × 31.7 = 3,730（摘要卡 (717.67 − 600) × 31.7）。
+  // 屋主 2026-12-12：美股分頁上面的數字也要台幣。
   await page.click('[data-portfolio-market="美股"]');
+  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+3,730');
+  const usSummary = await page.textContent('.portfolioSummary');
+  assert.match(usSummary, /累計淨投入NT\$ 19,020/);
+  assert.match(usSummary, /累計損益NT\$ 3,730/);
+  assert.doesNotMatch(usSummary, /US\$/);
+  await page.click('[data-stock-overview-view="distribution"]');
   assert.deepEqual(await heights(), single, '美股分頁跟台股分頁同高');
   await page.click('[data-portfolio-market="all"]');
   assert.ok(await page.$eval('[data-portfolio-market="all"]', node => node.getBoundingClientRect().height) <= 34, '市場分頁鈕要小');

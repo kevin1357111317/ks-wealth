@@ -539,7 +539,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   });
 
 
-  await t.test('美股分析只用 USD，僅市值換算成台幣', async () => {
+  await t.test('美股分析摘要用台幣（美金 × 今天匯率），個股卡片仍是 USD', async () => {
     await page.evaluate(() => document.dispatchEvent(new Event('ks:add')));
     await page.waitForSelector('#editform');
     await page.selectOption('#cat', 'stock-us');
@@ -559,8 +559,9 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     for (const label of ['目前市值', '累計淨投入', '累計損益', 'XIRR 年化報酬']) {
       assert.match(summary, new RegExp(label));
     }
+    // 屋主 2026-12-12：美股分頁上面的摘要也換成台幣（V5.1.0）
     assert.match(summary, /NT\$/);
-    assert.match(summary, /US\$/);
+    assert.doesNotMatch(summary, /US\$/);
     assert.doesNotMatch(summary, /台幣總損益|匯率影響|台幣年化/);
     const sort = page.locator('[data-portfolio-sort]');
     assert.equal(await sort.count(), 1);

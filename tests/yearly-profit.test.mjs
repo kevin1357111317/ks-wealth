@@ -119,4 +119,7 @@ test('每年拆出台股／美股原幣損益與期末市值，給前端換成�
   assert.equal(y2026.profit - y2026.usProfitTwd, 15_000, '台股損益 = 120k − 100k − 5k');
   assert.equal(y2026.endTwTwd, 120_000);
   assert.equal(y2026.endUsUsd, 11_000);
+  // 分市場的 Modified Dietz 分母（V5.1.0）：台股 3/2 投入 5,000，到 6/30 還剩 120/181
+  assert.ok(Math.abs(y2026.twCapital - (100_000 + 5_000 * 120 / 181)) < 1e-6);
+  assert.equal(y2026.usCapitalUsd, 10_000);
 });
