@@ -485,8 +485,10 @@ export function yearlyProfit({ snapshots, flows, fxHistory }) {
 // 累計損益趨勢（屋主 2026-12-12「損益的趨勢圖，全部、台股、美股都要」）。
 // 每個快照日：台股累計損益（台幣）＝台股市值 − 台股累計淨投入；美股用美金算（美股市值 − 美股累計淨投入），
 // 前端再 × 今天匯率，跟股票摘要卡、每年損益同一套本幣口徑。淨投入用 transactionFlows 的私帳實際金額，
-// 所以某年年底那一點 = 到那年為止每年損益的加總。圖只需要形狀，均勻抽成 maximum 點（保留最後一天）。
-export function profitTrend({ snapshots, flows }, maximum = 240) {
+// 所以某年年底那一點 = 到那年為止每年損益的加總。
+// V5.5.0：前端的「今年以來／近一年」要從期初那天精準扣，所以最近 recentDays 天每天都留；
+// 更早的只需要形狀，均勻抽成 maximum 點（保留第一天）。
+export function profitTrend({ snapshots, flows }, maximum = 240, recentDays = 400) {
   const rows = [...(snapshots ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   const flowDates = Object.keys(flows ?? {}).sort();
   let cursor = 0;
@@ -506,10 +508,14 @@ export function profitTrend({ snapshots, flows }, maximum = 240) {
       usProfitUsd: Math.round((n(row.usUsd) - usInvestedUsd) * 100) / 100,
     });
   }
-  if (output.length <= maximum) return output;
-  const picked = new Set([0, output.length - 1]);
-  for (let index = 1; index < maximum - 1; index += 1) {
-    picked.add(Math.round(index * (output.length - 1) / (maximum - 1)));
+  if (!output.length) return output;
+  const cutoff = new Date(Date.parse(`${output.at(-1).date}T00:00:00Z`) - recentDays * 86_400_000).toISOString().slice(0, 10);
+  const firstRecent = output.findIndex(row => row.date >= cutoff);
+  const older = output.slice(0, firstRecent);
+  if (older.length <= maximum) return output;
+  const picked = new Set([0]);
+  for (let index = 1; index < maximum; index += 1) {
+    picked.add(Math.round(index * (older.length - 1) / (maximum - 1)));
   }
-  return [...picked].sort((a, b) => a - b).map(index => output[index]);
+  return [...[...picked].sort((a, b) => a - b).map(index => older[index]), ...output.slice(firstRecent)];
 }

@@ -149,13 +149,17 @@ test('累計損益趨勢：每天 = 市值 − 累計淨投入，台股台幣、
   assert.equal(twByYear, rows.at(-1).twProfit);
 });
 
-test('累計損益趨勢抽樣：超過上限時均勻抽點、保留第一天與最後一天', async () => {
+test('累計損益趨勢抽樣：最近 400 天逐日保留，更早的均勻抽成上限點數、保留第一天', async () => {
   const { profitTrend } = await import('../supabase/functions/portfolio-performance/core.js');
   const snapshots = Array.from({ length: 1000 }, (_, index) => ({
     date: new Date(Date.UTC(2020, 0, 1) + index * 86_400_000).toISOString().slice(0, 10), twTwd: index, usUsd: 0,
   }));
-  const rows = profitTrend({ snapshots, flows: {} }, 50);
-  assert.equal(rows.length, 50);
+  const rows = profitTrend({ snapshots, flows: {} }, 50, 400);
+  const cutoff = new Date(Date.parse(`${snapshots.at(-1).date}T00:00:00Z`) - 400 * 86_400_000).toISOString().slice(0, 10);
+  assert.equal(cutoff, '2021-08-22'); // 最後一天 2022-09-26 往前 400 天
+  const recent = snapshots.filter(row => row.date >= cutoff);
+  assert.equal(rows.length, 50 + recent.length);
   assert.equal(rows[0].date, snapshots[0].date);
+  assert.deepEqual(rows.slice(-recent.length).map(row => row.date), recent.map(row => row.date));
   assert.equal(rows.at(-1).date, snapshots.at(-1).date);
 });

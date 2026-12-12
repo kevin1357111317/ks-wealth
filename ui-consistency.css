@@ -447,12 +447,26 @@ button,select{font-size:var(--type-control)}
 .stockOverviewPanes{display:grid}
 .stockOverviewPane{grid-area:1/1;min-width:0}
 .stockOverviewPane[aria-hidden="true"]{visibility:hidden}
-.stockOverviewPane:first-child{display:flex;flex-direction:column}
-.stockOverviewPane:first-child .allocation{margin:auto 0}
+.distributionPane{display:flex;flex-direction:column}
+.distributionPane .allocation{margin:auto 0}
 .stockOverview .overviewCaption{margin:.5rem 0 .375rem}
 .stockOverview .overviewActions .distributionToggle,.stockOverview .overviewActions .trendToggle{min-height:1.75rem;min-width:2.5rem;padding:0 .5rem;border-radius:.5625rem;font-size:.75rem}
 .yearlyPane .trendChange,.profitTrendPane .trendChange{margin-top:.5rem}
 .yearlyPane .trendYearlyNote,.profitTrendPane .trendYearlyNote{font-size:.625rem;line-height:1.4}
+/* 趨勢頁（V5.5.0）：期間按鈕共用；NT$（累計損益）與 %（TWR 對大盤）兩層疊在一起，切換不跳 */
+.stockOverview .trendPeriods{margin:.5rem 0 0;padding:3px;border-radius:.625rem}
+.stockOverview .trendPeriods button{padding:5px 4px;font-size:.6875rem}
+.trendModes{display:grid}
+.trendModeLayer{grid-area:1/1;min-width:0}
+.trendModeLayer[aria-hidden="true"]{visibility:hidden}
+.stockOverview .portfolioPerformance{overflow:visible;padding:0;border:0;border-radius:0;background:transparent}
+.stockOverview .portfolioBenchmarkControl{box-sizing:border-box;height:2.25rem;margin-top:.5rem;padding:0 4px 0 8px}
+.stockOverview .portfolioBenchmarkControl select{padding-top:3px;padding-bottom:3px}
+.stockOverview .performanceSummary{margin-top:.5rem}
+.stockOverview .portfolioPerformanceLegend{margin-top:.375rem}
+.performanceAnnual{margin:.25rem 0 0;color:#70817d;font-size:.6875rem}
+.performanceAnnual b{font-weight:800}
+.stockOverview .performanceNote{margin:0;color:#87938f;font-size:.625rem;line-height:1.4}
 
 /* 股票分析摘要：附註（檔數、報酬率）放在標題同一行右邊，卡片只剩兩行、沒有空白 */
 .stockSummary .portfolioMetric{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;align-content:center}
