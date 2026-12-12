@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.2';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.2';
-import { calculateUsd } from './usd-core.js?v=V5.5.2';
-import { calculateGold } from './gold-core.js?v=V5.5.2';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.2';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.2';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.2';
+} from './financial-core.js?v=V5.5.3';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.3';
+import { calculateUsd } from './usd-core.js?v=V5.5.3';
+import { calculateGold } from './gold-core.js?v=V5.5.3';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.3';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.3';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.3';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.2';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.2';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.2';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.2';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.2';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.2';
+} from './health-core.js?v=V5.5.3';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.3';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.3';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.3';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.3';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.3';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -617,7 +617,6 @@ function profitTrendBody(scope, market = 'all', period = 'all') {
     return `<div class="trendYearlyEmpty" data-profit-trend-state="${state}">${message ?? '還沒有股票紀錄'}</div>`;
   }
   const last = rows.at(-1).profit;
-  const tone = last > 0 ? 'up' : last < 0 ? 'down' : 'flat';
   const color = last > 0 ? '#ff7f91' : last < 0 ? '#72d7a7' : '#8c95a5';
   const split = market === 'all';
   const TW_COLOR = MARKET_COLORS.tw;
@@ -641,9 +640,8 @@ function profitTrendBody(scope, market = 'all', period = 'all') {
   const parts = split
     ? `<path data-profit-trend-line="tw" d="${pathOf('tw')}" fill="none" stroke="${TW_COLOR}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path data-profit-trend-line="us" d="${pathOf('us')}" fill="none" stroke="${US_COLOR}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`
     : '';
-  const signedShort = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
   const legend = split
-    ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${color}"></i>全部</span><span><i style="background:${TW_COLOR}"></i>台股 ${signedShort(rows.at(-1).tw)}</span><span><i style="background:${US_COLOR}"></i>美股 ${signedShort(rows.at(-1).us)}</span></div>`
+    ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${color}"></i>全部</span><span><i style="background:${TW_COLOR}"></i>台股</span><span><i style="background:${US_COLOR}"></i>美股</span></div>`
     : '';
   const axis = [0, 0.25, 0.5, 0.75, 1].map(step => {
     const value = high - (high - low) * step;
@@ -659,8 +657,8 @@ function profitTrendBody(scope, market = 'all', period = 'all') {
     .filter((index, order) => order === 0 || profitTrendTick(rows[index].date) !== profitTrendTick(rows[tickIndexes[order - 1]].date))
     .map(index => `<text x="${x(index)}" y="222" text-anchor="${index === rows.length - 1 ? 'end' : 'middle'}" fill="#8d96a6" font-size="18">${profitTrendTick(rows[index].date)}</text>`).join('');
   const selection = `<g class="trendSelection" data-profit-trend-selection hidden><line class="trendGuide" data-trend-guide y1="12" y2="190"/><circle class="trendDotHalo" data-trend-dot-halo r="12"/><circle class="trendDot" data-trend-dot r="6"/><g class="trendTooltip" data-trend-tooltip><rect class="trendTooltipBox" x="-105" y="0" width="210" height="${split ? 78 : 56}" rx="13"/><text class="trendTooltipDate" data-trend-tooltip-date x="0" y="20" text-anchor="middle"></text><text class="trendTooltipValue" data-trend-tooltip-value x="0" y="43" text-anchor="middle"></text>${split ? '<text class="trendTooltipDate" data-trend-tooltip-split x="0" y="65" text-anchor="middle"></text>' : ''}</g></g>`;
-  const since = period === 'ytd' ? '今年以來損益' : period === 'year' ? '近一年損益' : `${rows[0].date.slice(0, 4)} 起累計損益`;
-  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${last > 0 ? '+' : ''}${formatNumber(Math.round(last))}`}</b><span>${since}</span></div>${legend}<div class="trendPlot"><svg class="trendChart" data-trend-chart data-trend-kind="profit" viewBox="0 0 680 236" aria-label="累計股票損益趨勢，點選折線可查看日期與金額">${axis}${zeroLine}${dateTicks}${parts}<path d="${path}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/>${selection}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
+  // 不放終點數字：屋主 2026-12-12「中間卡片的數字不用了，直接點圖來看」。
+  return `${legend}<div class="trendPlot"><svg class="trendChart" data-trend-chart data-trend-kind="profit" viewBox="0 0 680 236" aria-label="累計股票損益趨勢，點選折線可查看日期與金額">${axis}${zeroLine}${dateTicks}${parts}<path d="${path}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/>${selection}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
 }
 
 function showProfitTrendPoint(event, svg) {
@@ -2192,7 +2190,6 @@ function portfolioPerformanceBody() {
   const periodData = data.periods?.[portfolioPerformancePeriod] ?? data;
   const benchmarkKey = portfolioPerformanceBenchmark[key];
   const rows = periodData.benchmarks?.[key]?.[benchmarkKey] ?? periodData[key] ?? [];
-  const metrics = periodData.metrics?.[key]?.[benchmarkKey] ?? null;
   const benchmarkLabel = data.benchmarkLabels?.[benchmarkKey] ?? (benchmarkKey === 'mixed' ? '0050＋VOO 動態混合' : benchmarkKey);
   if (rows.length < 2) {
     const copy = data.status === 'error' ? '績效資料暫時載入失敗。' : '每日績效從現在開始累積，有兩個以上交易日後就會顯示折線。';
@@ -2239,17 +2236,6 @@ function portfolioPerformanceBody() {
     return `<text x="${x(index)}" y="224" text-anchor="${index === 0 ? 'start' : index === rows.length - 1 ? 'end' : 'middle'}">${label}</text>`;
   }).join('');
   const last = rows.at(-1);
-  const portfolioReturn = last.portfolio - 100;
-  const benchmarkReturn = Number.isFinite(last.benchmark) ? last.benchmark - 100 : null;
-  const excess = benchmarkReturn === null ? null : portfolioReturn - benchmarkReturn;
-  const signed = value => `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
-  const signedRate = value => Number.isFinite(value) ? signed(value * 100) : '—';
-  const signedPoints = value => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${(value * 100).toFixed(2)}pp` : '—';
-  const metricTone = value => Number.isFinite(value) ? portfolioTone(value) : '';
-  // 年化只在期間明顯超過一年時有意義（未滿一年不年化；剛好一年年化＝累積），其他期間不佔版面。
-  const annualLine = metrics?.days > 370 && Number.isFinite(metrics?.portfolioAnnualizedTwr)
-    ? `<p class="performanceAnnual">年化 TWR：我的 <b class="${metricTone(metrics.portfolioAnnualizedTwr)}">${signedRate(metrics.portfolioAnnualizedTwr)}</b> · 大盤 <b class="${metricTone(metrics?.benchmarkAnnualizedTwr)}">${signedRate(metrics?.benchmarkAnnualizedTwr)}</b> · 超額 <b class="${metricTone(metrics?.annualizedExcess)}">${signedPoints(metrics?.annualizedExcess)}</b></p>`
-    : '';
   const period = `${chartFullDate(rows[0].date)}－${chartFullDate(last.date)}`;
   const coverageNote = data.coverage?.missing ? ` · ${formatNumber(data.coverage.missing)} 檔歷史行情缺漏` : '';
   // Edge Function 要自己 deploy，前端 push main 就上線，兩邊會不同步。漏掉的時候畫面看起來
@@ -2259,9 +2245,8 @@ function portfolioPerformanceBody() {
   const engineNote = engineVersion === PERFORMANCE_ENGINE_VERSION ? ''
     : ` · ⚠ 計算引擎停在 ${escapeHtml(engineVersion ?? '舊版')}，畫面要的是 ${escapeHtml(PERFORMANCE_ENGINE_VERSION)}`;
   const selection = `<rect class="portfolioPerformanceHit" x="82" y="8" width="572" height="192"/><g class="portfolioPerformanceSelection" data-portfolio-performance-selection hidden><line data-portfolio-performance-guide y1="12" y2="192"/><circle class="mine" data-portfolio-performance-mine r="7"/><circle class="benchmark" data-portfolio-performance-benchmark r="7"/><g class="portfolioPerformanceTooltip" data-portfolio-performance-tooltip><rect x="-140" y="0" width="280" height="76" rx="13"/><text class="date" data-portfolio-performance-date x="0" y="19" text-anchor="middle"></text><text class="values" data-portfolio-performance-values x="0" y="43" text-anchor="middle"></text><text class="excess" data-portfolio-performance-excess x="0" y="64" text-anchor="middle"></text></g></g>`;
-  const verdict = excess === null ? '' : ` · ${excess >= 0 ? '領先' : '落後'} ${Math.abs(excess).toFixed(2)}pp`;
-  const summary = `<div class="trendChange performanceSummary ${portfolioTone(portfolioReturn)}" data-performance-summary><b>${signed(portfolioReturn)}</b><span>大盤 ${benchmarkReturn === null ? '—' : signed(benchmarkReturn)}${verdict}</span></div>`;
-  return `<div class="portfolioPerformance" data-performance-pane>${summary}${annualLine}<div class="portfolioPerformanceLegend"><span class="mine"><i></i>我的 TWR</span><span class="market"><i></i>${escapeHtml(benchmarkLabel)}｜含息</span><small><span class="range">${period}</span>${coverageNote}${engineNote}</small></div><svg class="portfolioPerformanceChart" data-trend-chart data-trend-kind="portfolio" viewBox="0 0 680 238" role="img" aria-label="投資組合與${escapeHtml(benchmarkLabel)}累積TWR趨勢，點選或左右滑動可查看每日數值，起始為100"><g class="portfolioPerformanceAxis">${ticks}${dates}</g><path class="benchmark" d="${path('benchmark')}"/><path class="mine" d="${path('portfolio')}"/>${selection}</svg><p class="performanceNote">TWR 起始＝100、已排除入金與提款；大盤用含息總報酬，全部頁比單一美股基準時含匯率。</p></div>`;
+  // 不放累積／年化數字（V5.5.3）：點圖就看得到當天我的、大盤與領先幾 pp。
+  return `<div class="portfolioPerformance" data-performance-pane><div class="portfolioPerformanceLegend"><span class="mine"><i></i>我的 TWR</span><span class="market"><i></i>${escapeHtml(benchmarkLabel)}｜含息</span><small><span class="range">${period}</span>${coverageNote}${engineNote}</small></div><svg class="portfolioPerformanceChart" data-trend-chart data-trend-kind="portfolio" viewBox="0 0 680 238" role="img" aria-label="投資組合與${escapeHtml(benchmarkLabel)}累積TWR趨勢，點選或左右滑動可查看每日數值，起始為100"><g class="portfolioPerformanceAxis">${ticks}${dates}</g><path class="benchmark" d="${path('benchmark')}"/><path class="mine" d="${path('portfolio')}"/>${selection}</svg><p class="performanceNote">TWR 起始＝100、已排除入金與提款；大盤用含息總報酬，全部頁比單一美股基準時含匯率。</p></div>`;
 }
 
 

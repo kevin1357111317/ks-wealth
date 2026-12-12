@@ -109,9 +109,8 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   // 第三個分頁「趨勢」：累計損益折線（屋主 2026-12-12），終點 = 摘要卡的台幣綜合損益
   await page.click('[data-stock-overview-view="trend"]');
   assert.deepEqual(await heights(), baseline, '切到趨勢');
-  assert.equal(await page.textContent('[data-trend-layer="value"] .trendChange b'), '+7,730');
-  // V5.5.2：期間固定全部
-  assert.match(await page.textContent('[data-trend-layer="value"] .trendChange span'), /2026 起累計損益/);
+  // V5.5.3：趨勢頁不放數字（屋主 2026-12-12「直接點圖來看」），終點改由點最右邊驗
+  assert.equal(await page.locator('.profitTrendPane .trendChange, [data-performance-summary], .performanceAnnual').count(), 0);
   // V5.5.0：趨勢頁右上角也是 NT$／% 切換（% = TWR 對大盤）
   assert.equal(await page.locator('.stockOverview .overviewActions [data-trend-toggle]').count(), 1, '趨勢頁有 NT$／% 切換');
   // 2026-06-01：−1,000 + 20 × 31.7 = −366，在零線下面
@@ -122,7 +121,7 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   // 全部分頁另外畫台股、美股兩條（屋主 2026-12-12），台股 + 美股 = 全部
   assert.equal(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-split]'), '台股 −1,000 · 美股 +634');
   assert.equal(await page.locator('[data-trend-layer="value"] [data-profit-trend-line]').count(), 2);
-  assert.match(await page.textContent('[data-trend-layer="value"] .profitTrendLegend'), /全部.*台股 \+4,000.*美股 \+3,730/);
+  assert.match(await page.textContent('[data-trend-layer="value"] .profitTrendLegend'), /^全部台股美股$/);
   // V5.5.0 起 x 軸照日期比例：12/10 快照跟今天（即時）只差兩天，點最右邊
   await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
   assert.equal(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-value]'), '+NT$ 7,730');
@@ -139,7 +138,8 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+4,000');
   await page.click('[data-stock-overview-view="trend"]');
   assert.deepEqual(await heights(), single, '台股切到趨勢不跳');
-  assert.equal(await page.textContent('[data-trend-layer="value"] .trendChange b'), '+4,000');
+  await (async () => { const b = await page.locator('[data-trend-layer="value"] [data-trend-chart]').boundingBox(); await page.mouse.click(b.x + b.width - 2, b.y + b.height / 2); })();
+  assert.equal(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-value]'), '+NT$ 4,000');
   assert.equal(await page.locator('[data-trend-layer="value"] [data-profit-trend-line]').count(), 0, '台股分頁只有一條');
   assert.equal(await page.locator('.profitTrendLegend').count(), 0);
   await page.click('[data-stock-overview-view="yearly"]');
@@ -149,7 +149,8 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   await page.click('[data-portfolio-market="美股"]');
   assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+3,730');
   await page.click('[data-stock-overview-view="trend"]');
-  assert.equal(await page.textContent('[data-trend-layer="value"] .trendChange b'), '+3,730');
+  await (async () => { const b = await page.locator('[data-trend-layer="value"] [data-trend-chart]').boundingBox(); await page.mouse.click(b.x + b.width - 2, b.y + b.height / 2); })();
+  assert.equal(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-value]'), '+NT$ 3,730');
   await page.click('[data-stock-overview-view="yearly"]');
   const usSummary = await page.textContent('.portfolioSummary');
   assert.match(usSummary, /累計淨投入NT\$ 19,020/);
@@ -205,9 +206,12 @@ globalThis.__performanceProfitTrend = [{ date: '2025-01-06', twProfit: 0, usProf
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
   await page.click('[data-open-portfolio]');
-  await page.waitForSelector('[data-trend-layer="value"] .trendChange b');
+  await page.waitForSelector('[data-trend-layer="value"] [data-trend-chart]');
   // 期間固定全部（屋主 2026-12-12 拿掉今年以來／近一年按鈕）：終點 = 摘要卡的台幣綜合損益，不扣去年底那 817
   assert.equal(await page.locator('[data-performance-period]').count(), 0);
-  assert.equal(await page.textContent('[data-trend-layer="value"] .trendChange b'), '+7,730');
-  assert.match(await page.textContent('[data-trend-layer="value"] .trendChange span'), /2025 起累計損益/);
+  await (async () => { const b = await page.locator('[data-trend-layer="value"] [data-trend-chart]').boundingBox(); await page.mouse.click(b.x + b.width - 2, b.y + b.height / 2); })();
+  assert.equal(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-value]'), '+NT$ 7,730');
+  // 第一點從 2025 起算
+  await (async () => { const b = await page.locator('[data-trend-layer="value"] [data-trend-chart]').boundingBox(); await page.mouse.click(b.x + b.width * 112 / 680 + 2, b.y + b.height / 2); })();
+  assert.match(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-date]'), /^2025\//);
 });
