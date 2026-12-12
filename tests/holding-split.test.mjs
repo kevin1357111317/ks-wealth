@@ -111,6 +111,9 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   // 第三個分頁「趨勢」：累計損益折線（屋主 2026-12-12），終點 = 摘要卡的台幣綜合損益
   await page.click('[data-stock-overview-view="trend"]');
   assert.deepEqual(await heights(), baseline, '切到趨勢');
+  // V5.5.6：三個分頁同一個版型（20px 標題列＋同比例圖區），所以內容一樣高，卡片底下不留空白
+  const paneHeights = await page.$$eval('.stockOverviewPane', nodes => nodes.map(node => node.lastElementChild.getBoundingClientRect().bottom - node.getBoundingClientRect().top));
+  assert.ok(Math.max(...paneHeights) - Math.min(...paneHeights) < 1, paneHeights.join(' / '));
   // V5.5.3：趨勢頁不放數字（屋主 2026-12-12「直接點圖來看」），終點改由點最右邊驗
   assert.equal(await page.locator('.profitTrendPane .trendChange, [data-performance-summary], .performanceAnnual').count(), 0);
   // V5.5.0：趨勢頁右上角也是 NT$／% 切換（% = TWR 對大盤）
