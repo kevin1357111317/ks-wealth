@@ -63,9 +63,11 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   assert.equal(await page.locator('[data-yearly-card]').count(), 0);
 
   await page.click('[data-open-portfolio]');
+  // V5.5.0：沒有持股時也是趨勢｜每年兩個分頁，預設趨勢
+  await page.click('[data-stock-overview-view="yearly"]');
   await page.waitForSelector('[data-trend-bar="2026"]', { timeout: 20_000 });
   assert.equal(await page.locator('[data-trend-bar]').count(), 3);
-  assert.match(await page.textContent('[data-yearly-card] h2'), /每年損益/);
+  assert.equal(await page.getAttribute('.stockOverview', 'data-stock-overview'), 'yearly');
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+322萬');
   assert.equal((await page.textContent('[data-trend-bar="2022"] .trendBarValue')).trim(), '−67萬'.replace('−', '-'));
   // 今年還沒過完：年份標 *；下面那段說明小字拿掉了（屋主 2026-12-11）
@@ -141,6 +143,8 @@ test('舊引擎沒有 yearly：不壞掉，說明引擎還沒更新', { skip }, 
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
   await page.click('[data-open-portfolio]');
+  // V5.5.0：沒有持股時也是趨勢｜每年兩個分頁，預設趨勢
+  await page.click('[data-stock-overview-view="yearly"]');
   await page.waitForSelector('[data-trend-yearly-state="engine"]');
 });
 
@@ -170,6 +174,8 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
   await page.click('[data-open-portfolio]');
+  // V5.5.0：沒有持股時也是趨勢｜每年兩個分頁，預設趨勢
+  await page.click('[data-stock-overview-view="yearly"]');
   await page.waitForSelector('[data-trend-bar="2025"]');
   assert.ok(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('ks-yearly|U1|husband'))), '算完要存起來');
 
@@ -180,6 +186,8 @@ globalThis.__performanceHang = true;`;
   await page.waitForSelector('[data-tab="husband"]', { timeout: 20_000 });
   await page.click('[data-tab="husband"]');
   await page.click('[data-open-portfolio]');
+  // V5.5.0：沒有持股時也是趨勢｜每年兩個分頁，預設趨勢
+  await page.click('[data-stock-overview-view="yearly"]');
   await page.waitForSelector('[data-trend-bar="2025"]', { timeout: 10_000 });
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+322萬');
   assert.match(await page.textContent('.trendYearlyNote'), /背景更新中/);

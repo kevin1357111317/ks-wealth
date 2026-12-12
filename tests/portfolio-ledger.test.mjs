@@ -158,54 +158,54 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   await t.test('私帳卡片就地展開，不跳頁', async () => {
     await page.click('[data-open-portfolio]');
     await page.waitForSelector('[data-portfolio-stock]');
-    await page.waitForSelector('.portfolioPerformanceChart');
-    // 持股分布圓餅放在摘要下面、績效趨勢上面，只算目前還持有的標的
+    // V5.5.0：績效不再是下面獨立一張卡，併進中間卡片「趨勢」分頁的 % 模式（屋主 2026-12-12）
+    assert.equal(await page.locator('section.portfolioPerformance').count(), 0, '下面那張績效卡拿掉了');
     const order = await page.$$eval('.portfolioView > *', nodes => nodes.map(node => node.className));
     const allocationAt = order.findIndex(name => /portfolioAllocation/.test(name));
-    assert.ok(allocationAt > order.findIndex(name => /portfolioSummary/.test(name)), '圓餅在摘要卡下面');
-    assert.ok(allocationAt < order.findIndex(name => /portfolioPerformance/.test(name)), '圓餅在績效趨勢上面');
-    assert.match(await page.textContent('.portfolioAllocation'), /持股分布.*1 檔.*鴻海.*100\.0%/s);
+    assert.ok(allocationAt > order.findIndex(name => /portfolioSummary/.test(name)), '中間卡片在摘要卡下面');
+    assert.match(await page.textContent('.distributionPane'), /持股分布.*1 檔.*鴻海.*100\.0%/s);
     assert.match(await page.getAttribute('.portfolioAllocation .donut', 'style'), /--segments:#8b94ff 0% 100%/);
-    assert.equal(await page.locator('[data-holding-toggle]').count(), 0, '只有台股時不給台美切換鈕');
-    assert.match(await page.textContent('.portfolioPerformance'), /我的投資組合 vs 大盤/);
-    assert.match(await page.textContent('.portfolioPerformance'), /TWR 績效趨勢/);
-    assert.match(await page.textContent('.portfolioPerformanceStats'), /我的 TWR.*大盤 TWR.*超額報酬/s);
-    assert.match(await page.textContent('.portfolioPerformance'), /年化比較.*期間未滿一年.*我的年化 TWR.*大盤年化 TWR.*年化超額報酬/s);
-    assert.match(await page.textContent('.portfolioPerformance'), /實際資金績效.*我的 XIRR.*\+8\.00%.*Benchmark XIRR.*\+6\.00%.*XIRR 差距.*\+2\.00pp/s);
+    assert.equal(await page.locator('[data-holding-toggle]').count(), 0, '趨勢頁右上角是 NT$／% 切換，不是台美鈕');
+    // 趨勢頁預設金額模式；按 % 換成 TWR 對大盤，期間按鈕兩種模式共用
+    assert.equal(await page.getAttribute('[data-trend-layer="percent"]', 'aria-hidden'), 'true');
+    await page.click('[data-trend-toggle]');
+    assert.equal(await page.getAttribute('[data-trend-layer="percent"]', 'aria-hidden'), null);
+    await page.waitForSelector('.portfolioPerformanceChart');
+    const summary = () => page.textContent('[data-performance-summary]');
+    assert.match(await summary(), /\+3\.25%.*大盤 \+[0-9.]+%.*(領先|落後) [0-9.]+pp/s);
+    assert.doesNotMatch(await page.textContent('[data-performance-pane]'), /實際資金績效|Benchmark XIRR|年化比較/, '瘦身拿掉的區塊');
+    assert.equal(await page.locator('.performanceAnnual').count(), 0, '未滿一年不放年化那行');
     assert.match(await page.textContent('.portfolioSummary'), /XIRR 年化報酬/);
     assert.doesNotMatch(await page.textContent('.portfolioSummary'), /考慮實際投入金額與時間/, '說明小字拿掉了（屋主 2026-12-11）');
-    assert.doesNotMatch(await page.textContent('.portfolioPerformanceStats'), /0050＋VOO 動態混合/);
-    assert.match(await page.textContent('.portfolioPerformanceLegend'), /含息總報酬/);
+    assert.match(await page.textContent('.portfolioPerformanceLegend'), /含息/);
     await page.selectOption('[data-performance-benchmark]', 'QQQ');
-    assert.match(await page.textContent('.portfolioPerformanceLegend'), /QQQ｜含息總報酬/);
-    assert.match(await page.textContent('.portfolioPerformanceStats'), /大盤 TWR.*\+2\.00%.*超額報酬.*\+1\.25pp/s);
+    assert.match(await page.textContent('.portfolioPerformanceLegend'), /QQQ｜含息/);
+    assert.match(await summary(), /大盤 \+2\.00%.*領先 1\.25pp/s);
     await page.selectOption('[data-performance-benchmark]', 'mixed');
     await page.locator('.portfolioPerformanceChart').click({ position: { x: 190, y: 100 } });
     assert.equal(await page.locator('[data-portfolio-performance-selection]').getAttribute('hidden'), null);
     assert.match(await page.textContent('[data-portfolio-performance-selection]'), /2026\/.*我的.*大盤.*(領先|落後)/s);
-    assert.match(await page.textContent('.portfolioPerformanceStats'), /我的 TWR.*\+3\.25%.*超額報酬/s);
     // 日期區間要帶年份：只有 M/D 的話「9/17－9/16」看起來像同一天
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /2026\/1\/2－2026\/9\/16/);
     await page.click('[data-performance-period="all"]');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /2019\/10\/23－2026\/9\/16/);
-    assert.match(await page.textContent('.portfolioPerformanceStats'), /\+40\.00%/);
-    assert.match(await page.textContent('.portfolioPerformance'), /我的年化 TWR.*\+5\.00%.*大盤年化 TWR.*\+3\.80%.*年化超額報酬.*\+1\.20pp/s);
+    assert.match(await summary(), /\+40\.00%/);
+    // 期間明顯超過一年才多一行年化
+    assert.match(await page.textContent('.performanceAnnual'), /年化 TWR：我的 \+5\.00% · 大盤 \+3\.80% · 超額 \+1\.20pp/);
     // 跨年時 X 軸刻度也要看得到年份
     assert.match(await page.textContent('.portfolioPerformanceAxis'), /2019\/10\/23/);
     await page.click('[data-performance-period="year"]');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /2025\/9\/17－2026\/9\/16/);
-    // 期間剛好一年，年化 TWR 必然等於累積 TWR，加註說明而不是讓兩個一樣的數字看起來像 bug
-    assert.match(await page.textContent('.portfolioPerformance'), /年化比較.*期間為一年，年化＝累積/s);
-    assert.match(await page.textContent('.portfolioPerformance'), /我的年化 TWR.*\+6\.00%/s);
-    assert.match(await page.textContent('.portfolioPerformanceStats'), /我的 TWR.*\+6\.00%/s);
+    assert.match(await summary(), /\+6\.00%/);
+    assert.equal(await page.locator('.performanceAnnual').count(), 0, '剛好一年，年化＝累積，不重複放');
     await page.click('[data-performance-period="ytd"]');
-    assert.match(await page.textContent('.portfolioPerformance'), /年化比較.*期間未滿一年，不年化/s);
     await page.click('[data-portfolio-market="台股"]');
-    assert.match(await page.textContent('.portfolioPerformanceHead'), /我的投資組合 vs 大盤/);
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /0050/);
     await page.click('[data-portfolio-market="美股"]');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /VOO/);
-    assert.equal(await page.locator('.portfolioAllocation').count(), 0, '沒有美股持股就不放空的圓餅');
+    assert.equal(await page.locator('.distributionPane').count(), 0, '沒有美股持股就沒有分布頁');
+    assert.deepEqual(await page.$$eval('.stockOverview .overviewTabs button', nodes => nodes.map(node => node.textContent.trim())), ['趨勢', '每年']);
+    await page.click('[data-trend-toggle]');
     await page.click('[data-portfolio-market="all"]');
     assert.equal(await page.locator('.portfolioStockDetail').count(), 0, '一開始是收合的');
     // 台股名字是中文、美股名字就是代號，標題不該再貼一組報價代號
