@@ -481,3 +481,35 @@ export function yearlyProfit({ snapshots, flows, fxHistory }) {
   }
   return result;
 }
+
+// 累計損益趨勢（屋主 2026-12-12「損益的趨勢圖，全部、台股、美股都要」）。
+// 每個快照日：台股累計損益（台幣）＝台股市值 − 台股累計淨投入；美股用美金算（美股市值 − 美股累計淨投入），
+// 前端再 × 今天匯率，跟股票摘要卡、每年損益同一套本幣口徑。淨投入用 transactionFlows 的私帳實際金額，
+// 所以某年年底那一點 = 到那年為止每年損益的加總。圖只需要形狀，均勻抽成 maximum 點（保留最後一天）。
+export function profitTrend({ snapshots, flows }, maximum = 240) {
+  const rows = [...(snapshots ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+  const flowDates = Object.keys(flows ?? {}).sort();
+  let cursor = 0;
+  let twInvested = 0;
+  let usInvestedUsd = 0;
+  const output = [];
+  for (const row of rows) {
+    while (cursor < flowDates.length && flowDates[cursor] <= row.date) {
+      const flow = flows[flowDates[cursor]];
+      twInvested += n(flow?.twTwd);
+      usInvestedUsd += n(flow?.usUsd);
+      cursor += 1;
+    }
+    output.push({
+      date: row.date,
+      twProfit: Math.round(n(row.twTwd) - twInvested),
+      usProfitUsd: Math.round((n(row.usUsd) - usInvestedUsd) * 100) / 100,
+    });
+  }
+  if (output.length <= maximum) return output;
+  const picked = new Set([0, output.length - 1]);
+  for (let index = 1; index < maximum - 1; index += 1) {
+    picked.add(Math.round(index * (output.length - 1) / (maximum - 1)));
+  }
+  return [...picked].sort((a, b) => a - b).map(index => output[index]);
+}

@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.1.1';
-import { calculatePortfolio, decodePortfolioBootstrap, sortPortfolioPositions } from './portfolio-core.js?v=V5.1.1';
-import { calculateUsd } from './usd-core.js?v=V5.1.1';
-import { calculateGold } from './gold-core.js?v=V5.1.1';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.1.1';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.1.1';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.1.1';
+} from './financial-core.js?v=V5.2.0';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.2.0';
+import { calculateUsd } from './usd-core.js?v=V5.2.0';
+import { calculateGold } from './gold-core.js?v=V5.2.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.2.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.2.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.2.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.1.1';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.1.1';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.1.1';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.1.1';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.1.1';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.1.1';
+} from './health-core.js?v=V5.2.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.2.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.2.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.2.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.2.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.2.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -128,7 +128,7 @@ let fxRate = null;
 // 前端預期的 portfolio-performance 引擎版本，必須等於那支 Edge Function 的 FN_VERSION。
 // 只有真的改了 supabase/functions/portfolio-performance/ 才要動（兩邊改成當次的 APP_VERSION，
 // 再部署）；單純的前端改版不用重新部署它。tests/app-version.test.mjs 用原始碼指紋擋漏改。
-const PERFORMANCE_ENGINE_VERSION = 'V5.1.0';
+const PERFORMANCE_ENGINE_VERSION = 'V5.2.0';
 // 日圓存款的 JPY/TWD。只有 refresh-tw-quotes 算得出來（USD/TWD ÷ USD/JPY），
 // 前端從日圓那一列的 fx_rate_twd 讀回來，給編輯表單即時換算用。
 let jpyRate = null;
@@ -318,11 +318,19 @@ function readYearlyCache(owner) {
   } catch { return null; }
 }
 
-function writeYearlyCache(owner, yearly) {
+// 累計損益趨勢（V5.2.0）跟每年損益同一次計算出來，一起存。
+function readProfitTrendCache(owner) {
+  try {
+    const cached = JSON.parse(localStorage.getItem(yearlyCacheKey(owner)) ?? 'null');
+    return cached?.engine === PERFORMANCE_ENGINE_VERSION && Array.isArray(cached.profitTrend) ? cached.profitTrend : null;
+  } catch { return null; }
+}
+
+function writeYearlyCache(owner, yearly, profitTrend) {
   const key = yearlyCacheKey(owner);
   if (!key || !Array.isArray(yearly)) return;
   try {
-    localStorage.setItem(key, JSON.stringify({ engine: PERFORMANCE_ENGINE_VERSION, yearly, savedAt: new Date().toISOString() }));
+    localStorage.setItem(key, JSON.stringify({ engine: PERFORMANCE_ENGINE_VERSION, yearly, profitTrend: Array.isArray(profitTrend) ? profitTrend : null, savedAt: new Date().toISOString() }));
   } catch { /* 空間不夠或 storage 被關：下次照舊等線上算完 */ }
 }
 
@@ -492,6 +500,130 @@ function yearlyTrendBody(scope, market = 'all') {
   return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
 }
 
+// 累計損益趨勢（屋主 2026-12-12「損益的趨勢圖，全部、台股、美股都要」，V5.2.0）。
+// portfolio-performance 的 profitTrend：每個快照日的台股累計損益（台幣）與美股累計損益（美金）。
+// 跟摘要卡同一套本幣口徑：美股 × 今天匯率；最後一點接上摘要卡的即時損益，所以曲線終點 = 摘要卡的數字。
+// 家庭頁把兩個人同一天的加起來（某人那天沒有點就沿用他前一個點）。
+let currentProfitTrendSeries = [];
+
+function profitTrendRows(scope, market = 'all') {
+  const scopes = scope === 'family' ? ['husband', 'wife'] : [scope];
+  const results = scopes.map(owner => portfolioPerformance.get(owner));
+  for (const [index, owner] of scopes.entries()) {
+    if (!results[index]) void ensurePortfolioPerformance(owner).then(() => { if (analysisScreen === 'stocks') render(); });
+  }
+  const refreshing = results.some(result => !result);
+  const series = scopes.map((owner, index) => {
+    const live = results[index];
+    if (live && live.fnVersion === PERFORMANCE_ENGINE_VERSION && Array.isArray(live.profitTrend)) return live.profitTrend;
+    return readProfitTrendCache(owner);
+  });
+  if (series.some(rows => !rows)) {
+    if (refreshing) return { state: 'loading' };
+    if (results.some(result => result?.status === 'error')) return { state: 'error' };
+    return { state: 'engine' };
+  }
+  const rate = toFiniteNumber(fxRate);
+  const valueOf = row => (market === '美股' ? 0 : toFiniteNumber(row.twProfit))
+    + (market === '台股' ? 0 : toFiniteNumber(row.usProfitUsd) * rate);
+  const dates = [...new Set(series.flat().map(row => row.date))].sort();
+  const cursors = series.map(() => -1);
+  let rows = dates.map(date => {
+    let profit = 0;
+    series.forEach((owned, index) => {
+      while (cursors[index] + 1 < owned.length && owned[cursors[index] + 1].date <= date) cursors[index] += 1;
+      if (cursors[index] >= 0) profit += valueOf(owned[cursors[index]]);
+    });
+    return { date, profit };
+  });
+  // 市場分頁：那個市場還沒有任何損益之前的日子不畫
+  const first = rows.findIndex(row => Math.abs(row.profit) > 0.5);
+  rows = first < 0 ? [] : rows.slice(first);
+  if (ledgerLoaded && rows.length) {
+    const key = market === '台股' ? 'tw' : market === '美股' ? 'us' : 'all';
+    const profit = scopes.reduce((sum, owner) => sum + toFiniteNumber(portfolioModelFor(owner)[key]?.profitLocalTwd), 0);
+    const today = localIsoDate();
+    if (rows.at(-1).date >= today) rows[rows.length - 1] = { date: today, profit };
+    else rows.push({ date: today, profit });
+  }
+  return { state: 'ready', rows, refreshing };
+}
+
+const profitTrendTick = date => {
+  const [year, month] = String(date).split('-');
+  return `${year.slice(2)}/${Number(month)}`;
+};
+
+function profitTrendBody(scope, market = 'all') {
+  const { state, rows, refreshing } = profitTrendRows(scope, market);
+  const message = {
+    loading: '正在算損益趨勢…',
+    error: '暫時算不出來，稍後再試',
+    engine: '計算引擎還沒更新，暫時沒有損益趨勢',
+  }[state];
+  if (message || rows.length < 2) {
+    currentProfitTrendSeries = [];
+    return `<div class="trendYearlyEmpty" data-profit-trend-state="${state}">${message ?? '還沒有股票紀錄'}</div>`;
+  }
+  const last = rows.at(-1).profit;
+  const tone = last > 0 ? 'up' : last < 0 ? 'down' : 'flat';
+  const color = last > 0 ? '#ff7f91' : last < 0 ? '#72d7a7' : '#8c95a5';
+  const values = rows.map(row => row.profit);
+  const rawLow = Math.min(0, ...values);
+  const rawHigh = Math.max(0, ...values);
+  const padding = Math.max((rawHigh - rawLow) * 0.08, 10_000);
+  const low = rawLow < 0 ? rawLow - padding : 0;
+  const high = rawHigh + padding;
+  const x = index => 112 + index / Math.max(1, rows.length - 1) * 552;
+  const y = value => 22 + (high - value) / Math.max(1, high - low) * 164;
+  currentProfitTrendSeries = rows.map((row, index) => ({ ...row, chartX: x(index), chartY: y(row.profit) }));
+  const path = rows.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(row.profit).toFixed(1)}`).join(' ');
+  const axis = [0, 0.25, 0.5, 0.75, 1].map(step => {
+    const value = high - (high - low) * step;
+    const axisY = 22 + 164 * step;
+    return `<line x1="106" y1="${axisY}" x2="664" y2="${axisY}" stroke="#293143" stroke-width="1"/><text x="4" y="${axisY + 6}" fill="#8d96a6" font-size="19">${chartAxisFormat(value)}</text>`;
+  }).join('');
+  const zeroLine = low < 0 ? `<line x1="106" y1="${y(0)}" x2="664" y2="${y(0)}" stroke="#8d96a6" stroke-width="1.5"/>` : '';
+  const tickIndexes = [0, 0.25, 0.5, 0.75, 1]
+    .map(step => Math.round((rows.length - 1) * step))
+    .filter((value, index, array) => array.indexOf(value) === index);
+  // 同一個月的刻度只留一個；最右邊那個靠右對齊，不然會被卡片切掉
+  const dateTicks = tickIndexes
+    .filter((index, order) => order === 0 || profitTrendTick(rows[index].date) !== profitTrendTick(rows[tickIndexes[order - 1]].date))
+    .map(index => `<text x="${x(index)}" y="222" text-anchor="${index === rows.length - 1 ? 'end' : 'middle'}" fill="#8d96a6" font-size="18">${profitTrendTick(rows[index].date)}</text>`).join('');
+  const selection = '<g class="trendSelection" data-profit-trend-selection hidden><line class="trendGuide" data-trend-guide y1="12" y2="190"/><circle class="trendDotHalo" data-trend-dot-halo r="12"/><circle class="trendDot" data-trend-dot r="6"/><g class="trendTooltip" data-trend-tooltip><rect class="trendTooltipBox" x="-105" y="0" width="210" height="56" rx="13"/><text class="trendTooltipDate" data-trend-tooltip-date x="0" y="20" text-anchor="middle"></text><text class="trendTooltipValue" data-trend-tooltip-value x="0" y="43" text-anchor="middle"></text></g></g>';
+  const since = `${rows[0].date.slice(0, 4)} 起累計損益`;
+  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${last > 0 ? '+' : ''}${formatNumber(Math.round(last))}`}</b><span>${since}</span></div><div class="trendPlot"><svg class="trendChart" data-trend-chart data-trend-kind="profit" viewBox="0 0 680 236" aria-label="累計股票損益趨勢，點選折線可查看日期與金額">${axis}${zeroLine}${dateTicks}<path d="${path}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/>${selection}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
+}
+
+function showProfitTrendPoint(event, svg) {
+  if (!currentProfitTrendSeries.length) return;
+  const bounds = trendDrag?.chart === svg ? trendDrag.bounds : svg.getBoundingClientRect();
+  if (!bounds.width) return;
+  const svgX = (event.clientX - bounds.left) / bounds.width * 680;
+  const ratio = Math.max(0, Math.min(1, (svgX - 112) / 552));
+  const index = Math.round(ratio * Math.max(0, currentProfitTrendSeries.length - 1));
+  const point = currentProfitTrendSeries[index];
+  const selection = svg.querySelector('[data-profit-trend-selection]');
+  if (!point || !selection) return;
+  if (!selection.hasAttribute('hidden') && selection.dataset.index === String(index)) return;
+  selection.dataset.index = String(index);
+  const tooltipX = Math.max(109, Math.min(571, point.chartX));
+  const tooltipY = point.chartY > 88 ? point.chartY - 68 : point.chartY + 14;
+  selection.removeAttribute('hidden');
+  for (const attr of ['x1', 'x2']) selection.querySelector('[data-trend-guide]').setAttribute(attr, point.chartX);
+  for (const dot of selection.querySelectorAll('[data-trend-dot-halo], [data-trend-dot]')) {
+    dot.setAttribute('cx', point.chartX);
+    dot.setAttribute('cy', point.chartY);
+  }
+  selection.querySelector('[data-trend-tooltip]').setAttribute('transform', `translate(${tooltipX} ${tooltipY})`);
+  selection.querySelector('[data-trend-tooltip-date]').textContent = chartFullDate(point.date);
+  const amount = Math.round(point.profit);
+  selection.querySelector('[data-trend-tooltip-value]').textContent = masked
+    ? 'NT$ ••••••'
+    : `${amount > 0 ? '+' : amount < 0 ? '−' : ''}NT$ ${integerFormatter.format(Math.abs(amount))}`;
+}
+
 function trendChart(rows, scope) {
   if (!rows.length) {
     currentTrendSeries = [];
@@ -551,10 +683,12 @@ function trendChart(rows, scope) {
 function clearTrendPoint() {
   root.querySelector('[data-trend-selection]')?.setAttribute('hidden', '');
   root.querySelector('[data-portfolio-performance-selection]')?.setAttribute('hidden', '');
+  root.querySelector('[data-profit-trend-selection]')?.setAttribute('hidden', '');
 }
 
 function showTrendPoint(event, svg) {
   if (svg.dataset.trendKind === 'portfolio') return showPortfolioPerformancePoint(event, svg);
+  if (svg.dataset.trendKind === 'profit') return showProfitTrendPoint(event, svg);
   if (!currentTrendSeries.length) return;
   const bounds = trendDrag?.chart === svg ? trendDrag.bounds : svg.getBoundingClientRect();
   if (!bounds.width) return;
@@ -1119,7 +1253,7 @@ async function ensurePortfolioPerformance(ownerScope) {
       return false;
     }
     portfolioPerformance.set(ownerScope, data);
-    if (data.fnVersion === PERFORMANCE_ENGINE_VERSION) writeYearlyCache(ownerScope, data.yearly);
+    if (data.fnVersion === PERFORMANCE_ENGINE_VERSION) writeYearlyCache(ownerScope, data.yearly, data.profitTrend);
     return true;
   })().catch(() => {
     portfolioPerformance.set(ownerScope, { status: 'error', all: [], tw: [], us: [] });
@@ -1523,7 +1657,7 @@ function shell(body, title, showAdd = false) {
   root.className = 'app';
   root.innerHTML = `<header class="topbar"><div class="brand"><div class="logo">KS</div><div><h1>${title}</h1></div></div><div class="headActions"><button class="iconBtn" id="mask" title="隱藏金額">${masked ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.86 21.86 0 0 1 5.06-6.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.86 21.86 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>' : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="iconBtn avatar" id="logout" title="登出">${escapeHtml(String(session.user.user_metadata?.display_name || session.user.email || 'KS').slice(0, 2))}</button></div></header><div class="status ${quoteStatus}"><i></i><span data-status-text>${quoteStatusCopy()}</span><button id="reload" ${quoteStatus === 'updating' ? 'disabled' : ''}>${quoteStatus === 'updating' ? '更新中' : '更新行情'}</button></div><main class="content"${showAdd ? ' data-add-ready' : ''}>${body}</main><nav class="bottomNav">${tabs.map(item => `<button data-tab="${item[0]}" class="${tab === item[0] ? 'on' : ''}" aria-label="${item[2]}"><span>${item[1]}</span></button>`).join('')}</nav>`;
 
-  bindTrendChart(root.querySelector('[data-trend-chart]'));
+  root.querySelectorAll('[data-trend-chart]').forEach(bindTrendChart);
   root.querySelector('#logout').onclick = () => sb.auth.signOut();
   root.querySelector('#reload').onclick = () => refreshQuotes({ force: true });
   root.querySelector('#mask').onclick = () => { masked = !masked; render(); };
@@ -2161,13 +2295,14 @@ function portfolioAllocationParts(positions, canSplitMarket = false) {
 function stockOverviewCard(positions, scope, market = 'all') {
   const allocation = portfolioAllocationParts(positions, market === 'all');
   if (!allocation) return yearlyTrendChart(scope, market);
-  const view = stockOverviewView === 'yearly' ? 'yearly' : 'distribution';
-  const tabs = [['distribution', '分布'], ['yearly', '每年']].map(([key, label]) =>
+  const view = ['yearly', 'trend'].includes(stockOverviewView) ? stockOverviewView : 'distribution';
+  const tabs = [['distribution', '分布'], ['yearly', '每年'], ['trend', '趨勢']].map(([key, label]) =>
     `<button class="${view === key ? 'on' : ''}" data-stock-overview-view="${key}" aria-pressed="${view === key}">${label}</button>`).join('');
   const hidden = key => (view === key ? '' : ' aria-hidden="true" inert');
   // 檔數寫進分頁下面的小標題，右上角只放切換鈕，兩個分頁的按鈕位置一致
-  const actions = view === 'distribution' ? allocation.toggle : trendPercentToggle();
-  return `<section class="panel distributionPanel portfolioAllocation stockOverview" data-stock-overview="${view}"><div class="overviewHead"><div class="seg overviewTabs" role="group" aria-label="切換持股分布與每年損益">${tabs}</div><div class="overviewActions">${actions}</div></div><div class="stockOverviewPanes"><div class="stockOverviewPane"${hidden('distribution')}><p class="overviewCaption">${allocation.title} · ${allocation.count} 檔</p>${allocation.body}</div><div class="stockOverviewPane yearlyPane" data-yearly-card${hidden('yearly')}>${yearlyTrendBody(scope, market)}</div></div></section>`;
+  // 趨勢頁只有金額（累計損益換成 % 沒有單一好分母），右上角不放切換鈕
+  const actions = view === 'distribution' ? allocation.toggle : view === 'yearly' ? trendPercentToggle() : '';
+  return `<section class="panel distributionPanel portfolioAllocation stockOverview" data-stock-overview="${view}"><div class="overviewHead"><div class="seg overviewTabs" role="group" aria-label="切換持股分布、每年損益與損益趨勢">${tabs}</div><div class="overviewActions">${actions}</div></div><div class="stockOverviewPanes"><div class="stockOverviewPane"${hidden('distribution')}><p class="overviewCaption">${allocation.title} · ${allocation.count} 檔</p>${allocation.body}</div><div class="stockOverviewPane yearlyPane" data-yearly-card${hidden('yearly')}>${yearlyTrendBody(scope, market)}</div><div class="stockOverviewPane profitTrendPane" data-profit-trend${hidden('trend')}>${profitTrendBody(scope, market)}</div></div></section>`;
 }
 
 function portfolioListPage() {

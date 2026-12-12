@@ -451,8 +451,8 @@ button,select{font-size:var(--type-control)}
 .stockOverviewPane:first-child .allocation{margin:auto 0}
 .stockOverview .overviewCaption{margin:.5rem 0 .375rem}
 .stockOverview .overviewActions .distributionToggle,.stockOverview .overviewActions .trendToggle{min-height:1.75rem;min-width:2.5rem;padding:0 .5rem;border-radius:.5625rem;font-size:.75rem}
-.yearlyPane .trendChange{margin-top:.5rem}
-.yearlyPane .trendYearlyNote{font-size:.625rem;line-height:1.4}
+.yearlyPane .trendChange,.profitTrendPane .trendChange{margin-top:.5rem}
+.yearlyPane .trendYearlyNote,.profitTrendPane .trendYearlyNote{font-size:.625rem;line-height:1.4}
 
 /* 股票分析摘要：附註（檔數、報酬率）放在標題同一行右邊，卡片只剩兩行、沒有空白 */
 .stockSummary .portfolioMetric{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;align-content:center}
