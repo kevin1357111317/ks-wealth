@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.5';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.5';
-import { calculateUsd } from './usd-core.js?v=V5.5.5';
-import { calculateGold } from './gold-core.js?v=V5.5.5';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.5';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.5';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.5';
+} from './financial-core.js?v=V5.5.6';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.6';
+import { calculateUsd } from './usd-core.js?v=V5.5.6';
+import { calculateGold } from './gold-core.js?v=V5.5.6';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.6';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.6';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.6';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.5';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.5';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.5';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.5';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.5';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.5';
+} from './health-core.js?v=V5.5.6';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.6';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.6';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.6';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.6';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.6';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -510,7 +510,8 @@ function yearlyTrendBody(scope, market = 'all') {
   // V5.0.0 起每年損益跟摘要卡一樣不拆匯差（全部是 0），圖例就不放；舊引擎的結果才有匯差那段。
   const legend = split
     ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${MARKET_COLORS.tw}"></i>台股</span><span><i style="background:${MARKET_COLORS.us}"></i>美股</span></div>`
-    : percentMode || Math.abs(totalFx) < 0.5 ? ''
+    // 每一頁最上面都有一行標題列（圖例或小標），三個分頁才會同一個版型（V5.5.6）
+    : percentMode || Math.abs(totalFx) < 0.5 ? `<div class="trendYearlyLegend"><span>${percentMode ? '每年報酬率' : '每年損益'}</span></div>`
     : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span></div>`;
   // 不放累計損益與圖例金額（V5.5.5，屋主 2026-12-12「中間卡片的損益不用顯示」）；每根長條上的年度數字照留。
   return `${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
@@ -638,7 +639,7 @@ function profitTrendBody(scope, market = 'all', period = 'all') {
     : '';
   const legend = split
     ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${color}"></i>全部</span><span><i style="background:${TW_COLOR}"></i>台股</span><span><i style="background:${US_COLOR}"></i>美股</span></div>`
-    : '';
+    : `<div class="trendYearlyLegend"><span><i style="background:${color}"></i>累計損益</span></div>`;
   const axis = [0, 0.25, 0.5, 0.75, 1].map(step => {
     const value = high - (high - low) * step;
     const axisY = 22 + 164 * step;

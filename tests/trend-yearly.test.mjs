@@ -95,7 +95,8 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+44.0%');
   // % 模式只畫總報酬率一段，不拆
   assert.equal(await page.locator('.trendBarFx').count(), 0);
-  assert.equal(await page.locator('.trendYearlyLegend').count(), 0);
+  // 沒有圖例時改放小標，三個分頁才同一個版型（V5.5.6）
+  assert.equal((await page.textContent('.yearlyPane .trendYearlyLegend')).trim(), '每年報酬率');
 
   await page.click('[data-trend-toggle]');
   // 台股、美股分頁也有每年損益（V5.1.0）；這組是舊引擎的資料（沒有分市場的欄位），市場分頁說明引擎還沒更新
