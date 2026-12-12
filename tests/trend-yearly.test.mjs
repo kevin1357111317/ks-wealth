@@ -73,8 +73,8 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   // 今年還沒過完：年份標 *；下面那段說明小字拿掉了（屋主 2026-12-11）
   assert.equal((await page.textContent('[data-trend-bar="2026"] text:last-child')).trim(), '2026*');
   assert.equal(await page.locator('.trendYearlyNote').count(), 0);
-  // 合計 = 三年加總
-  assert.match(await page.textContent('[data-yearly-card] .trendChange b'), /^\+6,262,348$/);
+  // 上面不放合計（V5.5.5，屋主 2026-12-12「中間卡片的損益不用顯示」）
+  assert.equal(await page.locator('[data-yearly-card] .trendChange').count(), 0);
   // 賺是紅、賠是綠，賠的那根在零線下面
   const fill = year => page.$eval(`[data-trend-bar="${year}"] .trendBarPrice`, node => node.getAttribute('fill'));
   assert.equal(await fill(2025), '#ff7f91');
@@ -89,7 +89,7 @@ globalThis.__performanceYearly = ${JSON.stringify(YEARLY)};`;
   const price2026 = await box(2026, 'trendBarPrice');
   const fx2026 = await box(2026, 'trendBarFx');
   assert.ok(Math.abs(fx2026.y + fx2026.h - price2026.y) < 0.01, '匯差疊在股價正上方');
-  assert.match(await page.textContent('.trendYearlyLegend'), /股價.*匯差.*其中匯差 \+679,953/);
+  assert.match(await page.textContent('.trendYearlyLegend'), /^股價匯差$/, '圖例不放金額（V5.5.5）');
 
   await page.click('[data-trend-toggle]');
   assert.equal((await page.textContent('[data-trend-bar="2025"] .trendBarValue')).trim(), '+44.0%');
