@@ -184,8 +184,9 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.locator('.portfolioPerformanceChart').click({ position: { x: 190, y: 100 } });
     assert.equal(await page.locator('[data-portfolio-performance-selection]').getAttribute('hidden'), null);
     assert.match(await page.textContent('[data-portfolio-performance-selection]'), /20\d\d\/.*我的.*大盤.*(領先|落後)/s);
-    // 日期區間要帶年份
-    assert.match(await page.textContent('.portfolioPerformanceLegend'), /2019\/10\/23－2026\/9\/16/);
+    // V5.5.4：不放日期區間與說明小字（屋主 2026-12-12「畫面簡潔」）；只剩引擎版本不符這類警示
+    assert.equal(await page.locator('.portfolioPerformanceLegend .range, .performanceNote').count(), 0);
+    assert.doesNotMatch(await page.textContent('[data-performance-pane]'), /TWR 起始＝100|2019\/10\/23－/);
     // 點最右邊 = 期末累積：我的 140.00
     const chartBox = await page.locator('.portfolioPerformanceChart').boundingBox();
     await page.mouse.click(chartBox.x + chartBox.width * 650 / 680, chartBox.y + chartBox.height / 2);
