@@ -178,10 +178,9 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.portfolioSummary'), /XIRR 年化報酬/);
     assert.doesNotMatch(await page.textContent('.portfolioSummary'), /考慮實際投入金額與時間/, '說明小字拿掉了（屋主 2026-12-11）');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /含息/);
-    await page.selectOption('[data-performance-benchmark]', 'QQQ');
-    assert.match(await page.textContent('.portfolioPerformanceLegend'), /QQQ｜含息/);
-    assert.match(await summary(), /大盤 \+2\.00%.*領先 1\.25pp/s);
-    await page.selectOption('[data-performance-benchmark]', 'mixed');
+    // 比較基準固定 0050＋VOO 動態混合，不再有選單（屋主 2026-12-12）
+    assert.equal(await page.locator('[data-performance-benchmark], .portfolioBenchmarkControl').count(), 0);
+    assert.match(await page.textContent('.portfolioPerformanceLegend'), /0050＋VOO 動態混合｜含息/);
     await page.locator('.portfolioPerformanceChart').click({ position: { x: 190, y: 100 } });
     assert.equal(await page.locator('[data-portfolio-performance-selection]').getAttribute('hidden'), null);
     assert.match(await page.textContent('[data-portfolio-performance-selection]'), /2026\/.*我的.*大盤.*(領先|落後)/s);
