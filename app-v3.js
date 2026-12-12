@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.3.0';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.3.0';
-import { calculateUsd } from './usd-core.js?v=V5.3.0';
-import { calculateGold } from './gold-core.js?v=V5.3.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.3.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.3.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.3.0';
+} from './financial-core.js?v=V5.4.0';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.4.0';
+import { calculateUsd } from './usd-core.js?v=V5.4.0';
+import { calculateGold } from './gold-core.js?v=V5.4.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.4.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.4.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.4.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.3.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.3.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.3.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.3.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.3.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.3.0';
+} from './health-core.js?v=V5.4.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.4.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.4.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.4.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.4.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.4.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -188,7 +188,8 @@ let portfolioShowExited = false;
 // 持股分布圓餅看個股（'stock'）還是台股／美股比例（'market'）；只有「全部」分頁有得切。
 let holdingView = 'stock';
 // 股票分析頁「全部」分頁：持股分布與每年損益合成一張卡，用分頁切（屋主 2026-12-11）。
-let stockOverviewView = 'distribution';
+// V5.4.0 起分頁順序改成「趨勢｜每年｜分布」，預設最左邊的趨勢（屋主 2026-12-12）。
+let stockOverviewView = 'trend';
 let portfolioSort = 'marketValue-desc';
 let portfolioPerformance = new Map();
 let portfolioPerformanceFlights = new Map();
@@ -351,21 +352,26 @@ function yearlyOnLocalBasis(owner, yearly, market = 'all') {
     const any = (...values) => values.some(value => Math.abs(toFiniteNumber(value)) > 0.5);
     if (market === '台股') return { profit: tw, capital: toFiniteNumber(row.twCapital), active: any(tw, row.twCapital, row.endTwTwd) };
     if (market === '美股') return { profit: us * rate, capital: toFiniteNumber(row.usCapitalUsd) * rate, active: any(us, row.usCapitalUsd, row.endUsUsd) };
-    return { profit: tw + us * rate, capital: toFiniteNumber(row.capital), active: true };
+    // 全部分頁每根再拆成台股、美股兩段（屋主 2026-12-12「每年也分為美股跟台股」）
+    return { profit: tw + us * rate, twProfit: tw, usProfit: us * rate, capital: toFiniteNumber(row.capital), active: true };
   };
   let rows = yearly.map(row => ({ ...row, ...pieces(row), currencyProfit: 0 }));
   const last = rows.at(-1);
   if (ledgerLoaded && !String(last.endDate).endsWith('-12-31')) {
     const { tw, us } = portfolioModelFor(owner);
-    const inMarket = stock => market === 'all' || (stock.currency === 'USD') === (market === '美股');
-    const lateFlow = portfolioStocks.filter(stock => stock.ownerScope === owner && inMarket(stock))
+    const lateFlowOf = usd => portfolioStocks.filter(stock => stock.ownerScope === owner && (stock.currency === 'USD') === usd)
       .flatMap(stock => (stock.transactions ?? []).filter(tx => tx.date > last.endDate)
-        .map(tx => -toFiniteNumber(tx.amount) * (stock.currency === 'USD' ? rate : 1)))
+        .map(tx => -toFiniteNumber(tx.amount) * (usd ? rate : 1)))
       .reduce((sum, amount) => sum + amount, 0);
-    const twShift = tw.currentValueTwd - toFiniteNumber(last.endTwTwd);
-    const usShift = toFiniteNumber(us.currentValueNative) - toFiniteNumber(last.endUsUsd);
-    const liveShift = (market === '美股' ? 0 : twShift) + (market === '台股' ? 0 : usShift * rate) - lateFlow;
-    rows[rows.length - 1] = { ...last, profit: last.profit + liveShift, active: last.active || Math.abs(liveShift) > 0.5 };
+    const twShift = tw.currentValueTwd - toFiniteNumber(last.endTwTwd) - lateFlowOf(false);
+    const usShift = (toFiniteNumber(us.currentValueNative) - toFiniteNumber(last.endUsUsd)) * rate - lateFlowOf(true);
+    const liveShift = (market === '美股' ? 0 : twShift) + (market === '台股' ? 0 : usShift);
+    rows[rows.length - 1] = {
+      ...last,
+      profit: last.profit + liveShift,
+      ...(market === 'all' ? { twProfit: last.twProfit + twShift, usProfit: last.usProfit + usShift } : {}),
+      active: last.active || Math.abs(liveShift) > 0.5,
+    };
   }
   if (market !== 'all') rows = rows.filter(row => row.active);
   return rows;
@@ -393,8 +399,12 @@ function yearlyTrendRows(scope, market = 'all') {
   const byYear = new Map();
   for (const yearly of converted) {
     for (const row of yearly) {
-      const year = byYear.get(row.year) ?? { year: row.year, profit: 0, currencyProfit: 0, capital: 0, endDate: row.endDate };
+      const year = byYear.get(row.year) ?? { year: row.year, profit: 0, currencyProfit: 0, capital: 0, endDate: row.endDate, twProfit: 0, usProfit: 0, split: true };
       year.profit += toFiniteNumber(row.profit);
+      if (Number.isFinite(row.twProfit) && Number.isFinite(row.usProfit)) {
+        year.twProfit += row.twProfit;
+        year.usProfit += row.usProfit;
+      } else year.split = false;
       year.currencyProfit += toFiniteNumber(row.currencyProfit);
       year.capital += toFiniteNumber(row.capital);
       if (row.endDate > year.endDate) year.endDate = row.endDate;
@@ -409,6 +419,9 @@ function yearlyTrendRows(scope, market = 'all') {
     }));
   return { state: 'ready', rows, refreshing };
 }
+
+// 台股／美股兩個市場在損益趨勢與每年損益裡的顏色（兩張圖一致）
+const MARKET_COLORS = { tw: '#f0b467', us: '#8b93f8' };
 
 function yearlyBarLabel(row) {
   if (masked) return '••••';
@@ -443,9 +456,13 @@ function yearlyTrendBody(scope, market = 'all') {
   const values = rows.map(row => percentMode ? (row.returnRate ?? 0) * 100 : row.profit);
   // 金額模式把每根拆成「股價」與「匯差」兩段；正的往上疊、負的往下疊（屋主 2026-12-09）。
   // % 模式只畫總報酬率一段。
+  // 全部分頁（V5.4.0）：金額模式每根拆成台股、美股兩段，顏色跟趨勢圖那兩條線一樣。
+  const split = market === 'all' && !percentMode && rows.every(row => row.split);
   const segmentsOf = (row, index) => (percentMode
     ? [{ kind: 'total', value: values[index] }]
-    : [{ kind: 'price', value: row.priceProfit }, { kind: 'fx', value: row.currencyProfit }])
+    : split
+      ? [{ kind: 'tw', value: row.twProfit }, { kind: 'us', value: row.usProfit }]
+      : [{ kind: 'price', value: row.priceProfit }, { kind: 'fx', value: row.currencyProfit }])
     .filter(segment => Math.abs(segment.value) > 0.5);
   const stacks = rows.map((row, index) => {
     const segments = segmentsOf(row, index);
@@ -482,8 +499,10 @@ function yearlyTrendBody(scope, market = 'all') {
       if (segment.value > 0) upCursor = to; else downCursor = to;
       const top = Math.min(y(from), y(to));
       const height = Math.max(1.5, Math.abs(y(to) - y(from)));
-      const color = segment.kind === 'fx' ? FX_COLOR : segment.value > 0 ? '#ff7f91' : '#72d7a7';
-      const className = segment.kind === 'fx' ? 'trendBarFx' : 'trendBarPrice';
+      const color = segment.kind === 'tw' ? MARKET_COLORS.tw : segment.kind === 'us' ? MARKET_COLORS.us
+        : segment.kind === 'fx' ? FX_COLOR : segment.value > 0 ? '#ff7f91' : '#72d7a7';
+      const className = segment.kind === 'tw' ? 'trendBarTw' : segment.kind === 'us' ? 'trendBarUs'
+        : segment.kind === 'fx' ? 'trendBarFx' : 'trendBarPrice';
       return `<rect class="${className}" data-value="${Math.round(segment.value)}" x="${center - barWidth / 2}" y="${top}" width="${barWidth}" height="${height}" rx="4" fill="${color}"/>`;
     }).join('') || `<rect class="trendBarPrice" data-value="0" x="${center - barWidth / 2}" y="${zeroY - 0.75}" width="${barWidth}" height="1.5" fill="#8c95a5"/>`;
     const labelY = value >= 0 ? y(up) - 7 : y(down) + 18;
@@ -494,7 +513,10 @@ function yearlyTrendBody(scope, market = 'all') {
   const totalFx = rows.reduce((sum, row) => sum + row.currencyProfit, 0);
   const signedMoney = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
   // V5.0.0 起每年損益跟摘要卡一樣不拆匯差（全部是 0），圖例就不放；舊引擎的結果才有匯差那段。
-  const legend = percentMode || Math.abs(totalFx) < 0.5 ? ''
+  const marketTotal = key => rows.reduce((sum, row) => sum + row[key], 0);
+  const legend = split
+    ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${MARKET_COLORS.tw}"></i>台股 ${signedMoney(marketTotal('twProfit'))}</span><span><i style="background:${MARKET_COLORS.us}"></i>美股 ${signedMoney(marketTotal('usProfit'))}</span></div>`
+    : percentMode || Math.abs(totalFx) < 0.5 ? ''
     : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span><small>其中匯差 ${signedMoney(totalFx)}</small></div>`;
   const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
   return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
@@ -578,8 +600,8 @@ function profitTrendBody(scope, market = 'all') {
   const tone = last > 0 ? 'up' : last < 0 ? 'down' : 'flat';
   const color = last > 0 ? '#ff7f91' : last < 0 ? '#72d7a7' : '#8c95a5';
   const split = market === 'all';
-  const TW_COLOR = '#f0b467';
-  const US_COLOR = '#8b93f8';
+  const TW_COLOR = MARKET_COLORS.tw;
+  const US_COLOR = MARKET_COLORS.us;
   const values = split ? rows.flatMap(row => [row.profit, row.tw, row.us]) : rows.map(row => row.profit);
   const rawLow = Math.min(0, ...values);
   const rawHigh = Math.max(0, ...values);
@@ -2322,8 +2344,8 @@ function portfolioAllocationParts(positions, canSplitMarket = false) {
 function stockOverviewCard(positions, scope, market = 'all') {
   const allocation = portfolioAllocationParts(positions, market === 'all');
   if (!allocation) return yearlyTrendChart(scope, market);
-  const view = ['yearly', 'trend'].includes(stockOverviewView) ? stockOverviewView : 'distribution';
-  const tabs = [['distribution', '分布'], ['yearly', '每年'], ['trend', '趨勢']].map(([key, label]) =>
+  const view = ['yearly', 'distribution'].includes(stockOverviewView) ? stockOverviewView : 'trend';
+  const tabs = [['trend', '趨勢'], ['yearly', '每年'], ['distribution', '分布']].map(([key, label]) =>
     `<button class="${view === key ? 'on' : ''}" data-stock-overview-view="${key}" aria-pressed="${view === key}">${label}</button>`).join('');
   const hidden = key => (view === key ? '' : ' aria-hidden="true" inert');
   // 檔數寫進分頁下面的小標題，右上角只放切換鈕，兩個分頁的按鈕位置一致
