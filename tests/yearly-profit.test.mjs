@@ -123,3 +123,39 @@ test('每年拆出台股／美股原幣損益與期末市值，給前端換成�
   assert.ok(Math.abs(y2026.twCapital - (100_000 + 5_000 * 120 / 181)) < 1e-6);
   assert.equal(y2026.usCapitalUsd, 10_000);
 });
+
+test('累計損益趨勢：每天 = 市值 − 累計淨投入，台股台幣、美股美金分開；年底那點 = 每年損益加總', async () => {
+  const { profitTrend } = await import('../supabase/functions/portfolio-performance/core.js');
+  const snapshots = [
+    { date: '2024-06-03', twTwd: 100_000, usTwd: 3_200, usUsd: 100, flow: {} },
+    { date: '2024-12-31', twTwd: 130_000, usTwd: 3_300, usUsd: 110, flow: {} },
+    { date: '2025-09-30', twTwd: 300_000, usTwd: 6_000, usUsd: 200, flow: {} },
+  ];
+  const flows = {
+    '2024-06-03': { twTwd: 100_000, usTwd: 3_000, usUsd: 100 },
+    '2025-06-02': { twTwd: 120_000, usTwd: 2_900, usUsd: 95 },
+    '2025-08-01': { twTwd: -10_000 },
+  };
+  const rows = profitTrend({ snapshots, flows });
+  assert.deepEqual(rows, [
+    { date: '2024-06-03', twProfit: 0, usProfitUsd: 0 },
+    { date: '2024-12-31', twProfit: 30_000, usProfitUsd: 10 },
+    { date: '2025-09-30', twProfit: 90_000, usProfitUsd: 5 },
+  ]);
+  const yearly = yearlyProfit({ snapshots, flows });
+  const usByYear = yearly.reduce((sum, row) => sum + row.usProfitUsd, 0);
+  const twByYear = yearly.reduce((sum, row) => sum + row.profit - row.usProfitTwd, 0);
+  assert.equal(usByYear, rows.at(-1).usProfitUsd);
+  assert.equal(twByYear, rows.at(-1).twProfit);
+});
+
+test('累計損益趨勢抽樣：超過上限時均勻抽點、保留第一天與最後一天', async () => {
+  const { profitTrend } = await import('../supabase/functions/portfolio-performance/core.js');
+  const snapshots = Array.from({ length: 1000 }, (_, index) => ({
+    date: new Date(Date.UTC(2020, 0, 1) + index * 86_400_000).toISOString().slice(0, 10), twTwd: index, usUsd: 0,
+  }));
+  const rows = profitTrend({ snapshots, flows: {} }, 50);
+  assert.equal(rows.length, 50);
+  assert.equal(rows[0].date, snapshots[0].date);
+  assert.equal(rows.at(-1).date, snapshots.at(-1).date);
+});
