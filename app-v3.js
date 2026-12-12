@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.4.0';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.4.0';
-import { calculateUsd } from './usd-core.js?v=V5.4.0';
-import { calculateGold } from './gold-core.js?v=V5.4.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.4.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.4.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.4.0';
+} from './financial-core.js?v=V5.4.1';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.4.1';
+import { calculateUsd } from './usd-core.js?v=V5.4.1';
+import { calculateGold } from './gold-core.js?v=V5.4.1';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.4.1';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.4.1';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.4.1';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.4.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.4.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.4.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.4.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.4.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.4.0';
+} from './health-core.js?v=V5.4.1';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.4.1';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.4.1';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.4.1';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.4.1';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.4.1';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -280,9 +280,11 @@ function renderQuoteChange(previousNetWorth, changed) {
   render();
 }
 
-function chartAxisFormat(value) {
+// mode 預設跟著 % 鈕；損益趨勢圖只有金額，固定傳 'value'（V5.4.1：先在每年按 % 再切到趨勢，
+// 軸線把台幣金額印成 +13707805.4%）。
+function chartAxisFormat(value, mode = trendMode) {
   if (masked) return '••••';
-  if (trendMode === 'percent') return `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
+  if (mode === 'percent') return `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
   return `${(value / 1_000_000).toFixed(1)}M`;
 }
 
@@ -624,7 +626,7 @@ function profitTrendBody(scope, market = 'all') {
   const axis = [0, 0.25, 0.5, 0.75, 1].map(step => {
     const value = high - (high - low) * step;
     const axisY = 22 + 164 * step;
-    return `<line x1="106" y1="${axisY}" x2="664" y2="${axisY}" stroke="#293143" stroke-width="1"/><text x="4" y="${axisY + 6}" fill="#8d96a6" font-size="19">${chartAxisFormat(value)}</text>`;
+    return `<line x1="106" y1="${axisY}" x2="664" y2="${axisY}" stroke="#293143" stroke-width="1"/><text x="4" y="${axisY + 6}" fill="#8d96a6" font-size="19">${chartAxisFormat(value, 'value')}</text>`;
   }).join('');
   const zeroLine = low < 0 ? `<line x1="106" y1="${y(0)}" x2="664" y2="${y(0)}" stroke="#8d96a6" stroke-width="1.5"/>` : '';
   const tickIndexes = [0, 0.25, 0.5, 0.75, 1]
