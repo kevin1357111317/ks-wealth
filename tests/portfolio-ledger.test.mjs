@@ -172,8 +172,8 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.click('[data-trend-toggle]');
     assert.equal(await page.getAttribute('[data-trend-layer="percent"]', 'aria-hidden'), null);
     await page.waitForSelector('.portfolioPerformanceChart');
-    const summary = () => page.textContent('[data-performance-summary]');
-    assert.match(await summary(), /\+40\.00%.*大盤 \+[0-9.]+%.*(領先|落後) [0-9.]+pp/s);
+    // V5.5.3：不放累積／年化數字，點圖看（屋主 2026-12-12）
+    assert.equal(await page.locator('[data-performance-summary], .performanceAnnual').count(), 0);
     assert.doesNotMatch(await page.textContent('[data-performance-pane]'), /實際資金績效|Benchmark XIRR|年化比較/, '瘦身拿掉的區塊');
     assert.match(await page.textContent('.portfolioSummary'), /XIRR 年化報酬/);
     assert.doesNotMatch(await page.textContent('.portfolioSummary'), /考慮實際投入金額與時間/, '說明小字拿掉了（屋主 2026-12-11）');
@@ -186,8 +186,10 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('[data-portfolio-performance-selection]'), /20\d\d\/.*我的.*大盤.*(領先|落後)/s);
     // 日期區間要帶年份
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /2019\/10\/23－2026\/9\/16/);
-    // 期間明顯超過一年才多一行年化
-    assert.match(await page.textContent('.performanceAnnual'), /年化 TWR：我的 \+5\.00% · 大盤 \+3\.80% · 超額 \+1\.20pp/);
+    // 點最右邊 = 期末累積：我的 140.00
+    const chartBox = await page.locator('.portfolioPerformanceChart').boundingBox();
+    await page.mouse.click(chartBox.x + chartBox.width * 650 / 680, chartBox.y + chartBox.height / 2);
+    assert.match(await page.textContent('[data-portfolio-performance-selection]'), /2026\/9\/16.*我的 140\.00/s);
     // 跨年時 X 軸刻度也要看得到年份
     assert.match(await page.textContent('.portfolioPerformanceAxis'), /2019\/10\/23/);
     await page.click('[data-portfolio-market="台股"]');
