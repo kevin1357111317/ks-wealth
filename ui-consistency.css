@@ -495,3 +495,19 @@ button,select{font-size:var(--type-control)}
 .stockOverview .distributionPane .legend{grid-auto-rows:minmax(0,1.0625rem);min-height:0;overflow:hidden}
 .stockOverview .distributionPane .legendRow{min-height:0;font-size:.6875rem;line-height:1}
 .stockOverview .distributionPane .legendRow b{font-size:.6875rem}
+
+/* 股票分析頁全部卡片同一套規格（V5.5.8，屋主 2026-12-13「這也要，其他也要」）：
+   摘要卡、中間卡片、個股卡片同圓角、同內距、同間距；
+   小標 12px 次要色、數值 15px 粗體、標題（個股名稱／市值）也是 15px，附註 11px。
+   個股卡片原本內距 16px、名稱與數值之間空 13px，是整頁最鬆的一塊，收成跟摘要卡一樣緊。 */
+.portfolioView{--pv-radius:1.25rem;--pv-pad:.625rem .875rem;--pv-gap:.5rem;--pv-label:.75rem;--pv-value:.9375rem;--pv-meta:.6875rem;--pv-muted:#70817d}
+.portfolioView .portfolioSummary,.portfolioView .portfolioList{gap:var(--pv-gap)}
+.portfolioView .portfolioMetric,.portfolioView .portfolioStockCard,.portfolioView .stockOverview{border-radius:var(--pv-radius)}
+.portfolioView .portfolioMetric,.portfolioView .portfolioStockSummary,.portfolioView .stockOverview{padding:var(--pv-pad)}
+.portfolioView .portfolioMetric span,.portfolioView .portfolioStockMeta span{color:var(--pv-muted);font-size:var(--pv-label);line-height:1.35}
+.portfolioView .portfolioMetric b,.portfolioView .portfolioStockMeta b,.portfolioView .portfolioStockTop b{font-size:var(--pv-value);font-weight:850;line-height:1.35;font-variant-numeric:tabular-nums}
+.portfolioView .portfolioMetric small{color:var(--pv-muted);font-size:var(--pv-meta)}
+.portfolioView .portfolioStockMeta{gap:.125rem 1rem;margin-top:.375rem}
+.portfolioView .portfolioStockMeta b{margin-top:.125rem}
+.portfolioView .portfolioCount,.portfolioView .portfolioExited{color:var(--pv-muted);font-size:var(--pv-label)}
+.portfolioView .portfolioStockDetail{padding-right:.875rem;padding-left:.875rem}

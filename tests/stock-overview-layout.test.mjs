@@ -67,6 +67,16 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
     page.$eval('.distributionPane .legendRow:last-child', node => node.getBoundingClientRect().bottom),
   ]);
   assert.ok(lastRow <= area + 0.5, `${lastRow} > ${area}`);
+  // V5.5.8：整頁卡片同一套規格 —— 摘要卡與個股卡的小標、數值、標題字級一致，圓角與內距一致
+  const font = selector => page.$eval(selector, node => getComputedStyle(node).fontSize);
+  assert.equal(await font('.portfolioMetric span'), await font('.portfolioStockMeta span'));
+  assert.equal(await font('.portfolioMetric b'), await font('.portfolioStockMeta b'));
+  assert.equal(await font('.portfolioMetric b'), await font('.portfolioStockTop b'));
+  const box = selector => page.$eval(selector, node => { const c = getComputedStyle(node); return `${c.borderTopLeftRadius}`; });
+  assert.equal(await box('.portfolioMetric'), await box('.portfolioStockCard'));
+  assert.equal(await box('.portfolioMetric'), await box('.stockOverview'));
+  const pad = selector => page.$eval(selector, node => getComputedStyle(node).padding);
+  assert.equal(await pad('.portfolioMetric'), await pad('.portfolioStockSummary'));
   // 軸線、軸標、長條數字三頁同一套顏色
   const style = (selector, prop) => page.$eval(selector, (node, p) => getComputedStyle(node)[p], prop);
   assert.equal(await style('.yearlyPane .trendChart line', 'stroke'), 'rgb(233, 239, 237)');
