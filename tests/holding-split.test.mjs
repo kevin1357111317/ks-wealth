@@ -102,6 +102,10 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   const box = await svg.boundingBox();
   await page.mouse.click(box.x + box.width * 112 / 680 + 2, box.y + box.height / 2);
   assert.equal(await page.textContent('.profitTrendPane [data-trend-tooltip-value]'), '−NT$ 366');
+  // 全部分頁另外畫台股、美股兩條（屋主 2026-12-12），台股 + 美股 = 全部
+  assert.equal(await page.textContent('.profitTrendPane [data-trend-tooltip-split]'), '台股 −1,000 · 美股 +634');
+  assert.equal(await page.locator('.profitTrendPane [data-profit-trend-line]').count(), 2);
+  assert.match(await page.textContent('.profitTrendLegend'), /全部.*台股 \+4,000.*美股 \+3,730/);
   await page.mouse.click(box.x + box.width * 660 / 680, box.y + box.height / 2);
   assert.equal(await page.textContent('.profitTrendPane [data-trend-tooltip-value]'), '+NT$ 7,730');
   await page.click('[data-stock-overview-view="distribution"]');
@@ -118,6 +122,8 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   await page.click('[data-stock-overview-view="trend"]');
   assert.deepEqual(await heights(), single, '台股切到趨勢不跳');
   assert.equal(await page.textContent('.profitTrendPane .trendChange b'), '+4,000');
+  assert.equal(await page.locator('.profitTrendPane [data-profit-trend-line]').count(), 0, '台股分頁只有一條');
+  assert.equal(await page.locator('.profitTrendLegend').count(), 0);
   await page.click('[data-stock-overview-view="yearly"]');
   assert.match(await page.textContent('.portfolioSummary'), /累計損益NT\$ 4,000/);
   // 美股：50 + (717.67 − 650) = 117.67 美元 × 31.7 = 3,730（摘要卡 (717.67 − 600) × 31.7）。
