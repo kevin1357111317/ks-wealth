@@ -166,15 +166,15 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.distributionPane'), /持股分布.*1 檔.*鴻海.*100\.0%/s);
     assert.match(await page.getAttribute('.portfolioAllocation .donut', 'style'), /--segments:#8b94ff 0% 100%/);
     assert.equal(await page.locator('[data-holding-toggle]').count(), 0, '趨勢頁右上角是 NT$／% 切換，不是台美鈕');
-    // 趨勢頁預設金額模式；按 % 換成 TWR 對大盤，期間按鈕兩種模式共用
+    // 趨勢頁預設金額模式；按 % 換成 TWR 對大盤。期間固定全部，沒有期間按鈕（屋主 2026-12-12）
+    assert.equal(await page.locator('[data-performance-period]').count(), 0);
     assert.equal(await page.getAttribute('[data-trend-layer="percent"]', 'aria-hidden'), 'true');
     await page.click('[data-trend-toggle]');
     assert.equal(await page.getAttribute('[data-trend-layer="percent"]', 'aria-hidden'), null);
     await page.waitForSelector('.portfolioPerformanceChart');
     const summary = () => page.textContent('[data-performance-summary]');
-    assert.match(await summary(), /\+3\.25%.*大盤 \+[0-9.]+%.*(領先|落後) [0-9.]+pp/s);
+    assert.match(await summary(), /\+40\.00%.*大盤 \+[0-9.]+%.*(領先|落後) [0-9.]+pp/s);
     assert.doesNotMatch(await page.textContent('[data-performance-pane]'), /實際資金績效|Benchmark XIRR|年化比較/, '瘦身拿掉的區塊');
-    assert.equal(await page.locator('.performanceAnnual').count(), 0, '未滿一年不放年化那行');
     assert.match(await page.textContent('.portfolioSummary'), /XIRR 年化報酬/);
     assert.doesNotMatch(await page.textContent('.portfolioSummary'), /考慮實際投入金額與時間/, '說明小字拿掉了（屋主 2026-12-11）');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /含息/);
@@ -183,21 +183,13 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /0050＋VOO 動態混合｜含息/);
     await page.locator('.portfolioPerformanceChart').click({ position: { x: 190, y: 100 } });
     assert.equal(await page.locator('[data-portfolio-performance-selection]').getAttribute('hidden'), null);
-    assert.match(await page.textContent('[data-portfolio-performance-selection]'), /2026\/.*我的.*大盤.*(領先|落後)/s);
-    // 日期區間要帶年份：只有 M/D 的話「9/17－9/16」看起來像同一天
-    assert.match(await page.textContent('.portfolioPerformanceLegend'), /2026\/1\/2－2026\/9\/16/);
-    await page.click('[data-performance-period="all"]');
+    assert.match(await page.textContent('[data-portfolio-performance-selection]'), /20\d\d\/.*我的.*大盤.*(領先|落後)/s);
+    // 日期區間要帶年份
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /2019\/10\/23－2026\/9\/16/);
-    assert.match(await summary(), /\+40\.00%/);
     // 期間明顯超過一年才多一行年化
     assert.match(await page.textContent('.performanceAnnual'), /年化 TWR：我的 \+5\.00% · 大盤 \+3\.80% · 超額 \+1\.20pp/);
     // 跨年時 X 軸刻度也要看得到年份
     assert.match(await page.textContent('.portfolioPerformanceAxis'), /2019\/10\/23/);
-    await page.click('[data-performance-period="year"]');
-    assert.match(await page.textContent('.portfolioPerformanceLegend'), /2025\/9\/17－2026\/9\/16/);
-    assert.match(await summary(), /\+6\.00%/);
-    assert.equal(await page.locator('.performanceAnnual').count(), 0, '剛好一年，年化＝累積，不重複放');
-    await page.click('[data-performance-period="ytd"]');
     await page.click('[data-portfolio-market="台股"]');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /0050/);
     await page.click('[data-portfolio-market="美股"]');

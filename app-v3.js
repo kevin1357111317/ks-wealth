@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.1';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.1';
-import { calculateUsd } from './usd-core.js?v=V5.5.1';
-import { calculateGold } from './gold-core.js?v=V5.5.1';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.1';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.1';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.1';
+} from './financial-core.js?v=V5.5.2';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.2';
+import { calculateUsd } from './usd-core.js?v=V5.5.2';
+import { calculateGold } from './gold-core.js?v=V5.5.2';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.2';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.2';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.2';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.1';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.1';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.1';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.1';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.1';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.1';
+} from './health-core.js?v=V5.5.2';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.2';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.2';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.2';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.2';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.2';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -193,7 +193,8 @@ let stockOverviewView = 'trend';
 let portfolioSort = 'marketValue-desc';
 let portfolioPerformance = new Map();
 let portfolioPerformanceFlights = new Map();
-let portfolioPerformancePeriod = 'ytd';
+// 期間固定看全部：屋主 2026-12-12 說不用分今年以來／近一年，按鈕拿掉。
+const portfolioPerformancePeriod = 'all';
 // 比較基準固定：全部＝0050＋VOO 動態混合、台股＝0050、美股＝VOO（屋主 2026-12-12 拿掉選單）。
 const portfolioPerformanceBenchmark = { all: 'mixed', tw: '0050', us: 'VOO' };
 let openGroups = new Set();
@@ -2181,10 +2182,7 @@ function portfolioSummaryCards(bucket, market) {
 
 // TWR 績效（V5.5.0 起放進中間卡片「趨勢」分頁的 % 模式，屋主 2026-12-12「下面的績效跟中間的卡片結合」）。
 // 原本獨立一張卡；併進來後瘦身：三格 TWR 改成一行、年化只在期間明顯超過一年時一行小字、
-// XIRR 對大盤那組拿掉（自己的 XIRR 摘要卡已經有）。期間按鈕跟金額模式共用，放在分頁最上面。
-function portfolioPerformancePeriodControls() {
-  return `<div class="portfolioPerformancePeriods trendPeriods"><button data-performance-period="ytd" class="${portfolioPerformancePeriod === 'ytd' ? 'on' : ''}">今年以來</button><button data-performance-period="year" class="${portfolioPerformancePeriod === 'year' ? 'on' : ''}">近一年</button><button data-performance-period="all" class="${portfolioPerformancePeriod === 'all' ? 'on' : ''}">全部</button></div>`;
-}
+// XIRR 對大盤那組拿掉（自己的 XIRR 摘要卡已經有）。期間固定全部（V5.5.2 拿掉期間按鈕）。
 
 function portfolioPerformanceBody() {
   currentPortfolioPerformanceSeries = [];
@@ -2375,7 +2373,7 @@ function stockOverviewCard(positions, scope, market = 'all') {
   const distribution = allocation
     ? `<div class="stockOverviewPane distributionPane"${hidden(view === 'distribution')}><p class="overviewCaption">${allocation.title} · ${allocation.count} 檔</p>${allocation.body}</div>`
     : '';
-  const trendPane = `<div class="stockOverviewPane profitTrendPane" data-profit-trend${hidden(view === 'trend')}>${portfolioPerformancePeriodControls()}<div class="trendModes"><div class="trendModeLayer" data-trend-layer="value"${hidden(!percent)}>${profitTrendBody(scope, market, portfolioPerformancePeriod)}</div><div class="trendModeLayer" data-trend-layer="percent"${hidden(percent)}>${portfolioPerformanceBody()}</div></div></div>`;
+  const trendPane = `<div class="stockOverviewPane profitTrendPane" data-profit-trend${hidden(view === 'trend')}><div class="trendModes"><div class="trendModeLayer" data-trend-layer="value"${hidden(!percent)}>${profitTrendBody(scope, market, portfolioPerformancePeriod)}</div><div class="trendModeLayer" data-trend-layer="percent"${hidden(percent)}>${portfolioPerformanceBody()}</div></div></div>`;
   return `<section class="panel distributionPanel portfolioAllocation stockOverview" data-stock-overview="${view}"><div class="overviewHead"><div class="seg overviewTabs" role="group" aria-label="切換損益趨勢、每年損益與持股分布">${tabs}</div><div class="overviewActions">${actions}</div></div><div class="stockOverviewPanes">${distribution}<div class="stockOverviewPane yearlyPane" data-yearly-card${hidden(view === 'yearly')}>${yearlyTrendBody(scope, market)}</div>${trendPane}</div></section>`;
 }
 
@@ -2406,7 +2404,6 @@ function portfolioListPage() {
   const sortArrow = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sortAsc"><path d="M8 19V5"/><path d="m4 9 4-4 4 4"/></g><g class="sortDesc"><path d="M16 5v14"/><path d="m20 15-4 4-4-4"/></g></svg>';
   shell(`<div class="portfolioView"><div class="seg"><button data-portfolio-market="all" class="${portfolioMarket === 'all' ? 'on' : ''}">全部</button><button data-portfolio-market="台股" class="${portfolioMarket === '台股' ? 'on' : ''}">台股</button><button data-portfolio-market="美股" class="${portfolioMarket === '美股' ? 'on' : ''}">美股</button></div>${portfolioSummaryCards(bucket, portfolioMarket)}${stockOverviewCard(marketRows, analysisOwner, portfolioMarket)}<div class="portfolioToolbar"><div class="portfolioFilters"><span class="portfolioCount">${rows.length} 檔標的</span><label class="portfolioExited"><input type="checkbox" data-show-exited ${portfolioShowExited ? 'checked' : ''}> 顯示已出清</label></div><div class="portfolioSort"><select data-portfolio-sort aria-label="排序依據">${sortOptions}</select><button type="button" class="portfolioSortDir" data-sort-direction="${sortDirection}" aria-label="切換排序方向，目前${directionLabel}" title="${directionLabel}">${sortArrow}</button></div></div><div class="portfolioList">${rows.length ? rows.map(stock => portfolioStockCard(stock, stock.key === expandedStock)).join('') : '<div class="portfolioEmpty">這個篩選條件目前沒有標的。</div>'}</div></div>`, `${ownerName(analysisOwner)}股票分析`);
   root.querySelectorAll('[data-portfolio-market]').forEach(button => { button.onclick = () => { portfolioMarket = button.dataset.portfolioMarket; render(); }; });
-  root.querySelectorAll('[data-performance-period]').forEach(button => { button.onclick = () => { portfolioPerformancePeriod = button.dataset.performancePeriod; render(); }; });
   const performanceRetry = root.querySelector('[data-performance-retry]');
   if (performanceRetry) performanceRetry.onclick = async () => {
     const ownerScope = analysisOwner;
