@@ -461,7 +461,6 @@ button,select{font-size:var(--type-control)}
 .trendModeLayer[aria-hidden="true"]{visibility:hidden}
 .stockOverview .portfolioPerformance{overflow:visible;padding:0;border:0;border-radius:0;background:transparent}
 .stockOverview .portfolioPerformanceLegend{margin-top:.375rem}
-.stockOverview .performanceNote{margin:0;color:#87938f;font-size:.625rem;line-height:1.4}
 
 /* 股票分析摘要：附註（檔數、報酬率）放在標題同一行右邊，卡片只剩兩行、沒有空白 */
 .stockSummary .portfolioMetric{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;align-content:center}

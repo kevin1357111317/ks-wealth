@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.3';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.3';
-import { calculateUsd } from './usd-core.js?v=V5.5.3';
-import { calculateGold } from './gold-core.js?v=V5.5.3';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.3';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.3';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.3';
+} from './financial-core.js?v=V5.5.4';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.4';
+import { calculateUsd } from './usd-core.js?v=V5.5.4';
+import { calculateGold } from './gold-core.js?v=V5.5.4';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.4';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.4';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.4';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.3';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.3';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.3';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.3';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.3';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.3';
+} from './health-core.js?v=V5.5.4';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.4';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.4';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.4';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.4';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.4';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -2235,8 +2235,7 @@ function portfolioPerformanceBody() {
     axisYear = year;
     return `<text x="${x(index)}" y="224" text-anchor="${index === 0 ? 'start' : index === rows.length - 1 ? 'end' : 'middle'}">${label}</text>`;
   }).join('');
-  const last = rows.at(-1);
-  const period = `${chartFullDate(rows[0].date)}－${chartFullDate(last.date)}`;
+  // 不放日期區間與說明小字（V5.5.4，屋主 2026-12-12「畫面簡潔」）；X 軸已有起訖日。行情缺漏、引擎版本不符這種警示照樣顯示。
   const coverageNote = data.coverage?.missing ? ` · ${formatNumber(data.coverage.missing)} 檔歷史行情缺漏` : '';
   // Edge Function 要自己 deploy，前端 push main 就上線，兩邊會不同步。漏掉的時候畫面看起來
   // 正常、數字卻是舊演算法算的。版號一致就不顯示；沒帶 fnVersion 代表線上還是加這個欄位之前
@@ -2246,7 +2245,7 @@ function portfolioPerformanceBody() {
     : ` · ⚠ 計算引擎停在 ${escapeHtml(engineVersion ?? '舊版')}，畫面要的是 ${escapeHtml(PERFORMANCE_ENGINE_VERSION)}`;
   const selection = `<rect class="portfolioPerformanceHit" x="82" y="8" width="572" height="192"/><g class="portfolioPerformanceSelection" data-portfolio-performance-selection hidden><line data-portfolio-performance-guide y1="12" y2="192"/><circle class="mine" data-portfolio-performance-mine r="7"/><circle class="benchmark" data-portfolio-performance-benchmark r="7"/><g class="portfolioPerformanceTooltip" data-portfolio-performance-tooltip><rect x="-140" y="0" width="280" height="76" rx="13"/><text class="date" data-portfolio-performance-date x="0" y="19" text-anchor="middle"></text><text class="values" data-portfolio-performance-values x="0" y="43" text-anchor="middle"></text><text class="excess" data-portfolio-performance-excess x="0" y="64" text-anchor="middle"></text></g></g>`;
   // 不放累積／年化數字（V5.5.3）：點圖就看得到當天我的、大盤與領先幾 pp。
-  return `<div class="portfolioPerformance" data-performance-pane><div class="portfolioPerformanceLegend"><span class="mine"><i></i>我的 TWR</span><span class="market"><i></i>${escapeHtml(benchmarkLabel)}｜含息</span><small><span class="range">${period}</span>${coverageNote}${engineNote}</small></div><svg class="portfolioPerformanceChart" data-trend-chart data-trend-kind="portfolio" viewBox="0 0 680 238" role="img" aria-label="投資組合與${escapeHtml(benchmarkLabel)}累積TWR趨勢，點選或左右滑動可查看每日數值，起始為100"><g class="portfolioPerformanceAxis">${ticks}${dates}</g><path class="benchmark" d="${path('benchmark')}"/><path class="mine" d="${path('portfolio')}"/>${selection}</svg><p class="performanceNote">TWR 起始＝100、已排除入金與提款；大盤用含息總報酬，全部頁比單一美股基準時含匯率。</p></div>`;
+  return `<div class="portfolioPerformance" data-performance-pane><div class="portfolioPerformanceLegend"><span class="mine"><i></i>我的 TWR</span><span class="market"><i></i>${escapeHtml(benchmarkLabel)}｜含息</span>${coverageNote || engineNote ? `<small>${`${coverageNote}${engineNote}`.replace(/^ · /, '')}</small>` : ''}</div><svg class="portfolioPerformanceChart" data-trend-chart data-trend-kind="portfolio" viewBox="0 0 680 238" role="img" aria-label="投資組合與${escapeHtml(benchmarkLabel)}累積TWR趨勢，點選或左右滑動可查看每日數值，起始為100"><g class="portfolioPerformanceAxis">${ticks}${dates}</g><path class="benchmark" d="${path('benchmark')}"/><path class="mine" d="${path('portfolio')}"/>${selection}</svg></div>`;
 }
 
 
