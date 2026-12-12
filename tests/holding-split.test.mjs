@@ -89,15 +89,17 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   // 每年損益跟摘要卡同一套口徑（V5.0.0）：台股損益 + 美股美金損益 × 今天匯率，最後一年換成即時市值。
   // 2,000 + 50 × 31.7 = 3,585；即時市值多出 (24,000 − 22,000) + (717.67 − 650) × 31.7 = 4,145 → 7,730，
   // 跟摘要卡的台幣綜合損益一樣。舊算法是 3,500（交易當天匯率、含匯差、停在快照那天）。
-  await page.waitForSelector('.yearlyPane .trendChange b');
-  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+7,730');
+  // V5.5.5：上面不放累計損益（屋主 2026-12-12），改驗每根長條加總
+  await page.waitForSelector('.yearlyPane [data-trend-bar]');
+  assert.equal(await page.locator('.yearlyPane .trendChange').count(), 0);
+  assert.equal(await page.$$eval('.yearlyPane [data-trend-bar] rect', nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.value), 0)), 7_730);
   assert.equal(await page.locator('.yearlyPane .trendBarFx').count(), 0, '不再拆匯差');
   // 全部分頁每根拆成台股、美股兩段（V5.4.0）：台股 2,000 + 即時多出的 2,000 = 4,000；
   // 美股 50 × 31.7 + (717.67 − 650) × 31.7 = 3,730，兩段分別等於台股／美股分頁摘要卡。
   const part = kind => page.$eval(`.yearlyPane [data-trend-bar="2026"] .${kind}`, node => Number(node.dataset.value));
   assert.equal(await part('trendBarTw'), 4_000);
   assert.equal(await part('trendBarUs'), 3_730);
-  assert.match(await page.textContent('.yearlyPane .profitTrendLegend'), /台股 \+4,000.*美股 \+3,730/);
+  assert.match(await page.textContent('.yearlyPane .profitTrendLegend'), /^台股美股$/);
   // V5.4.1：每年切到 % 之後再看趨勢，趨勢圖的軸線仍是金額（之前被印成 +13707805.4%）
   await page.click('[data-trend-toggle]');
   await page.click('[data-stock-overview-view="trend"]');
@@ -135,7 +137,7 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   // 台股：3,500 − 1,500 = 2,000，即時 24,000 − 快照 22,000 → 4,000（摘要卡 24,000 − 20,000）。
   await page.click('[data-stock-overview-view="yearly"]');
   assert.deepEqual(await heights(), single, '台股切到每年不跳');
-  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+4,000');
+  assert.equal(await page.$$eval('.yearlyPane [data-trend-bar] rect', nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.value), 0)), 4_000);
   await page.click('[data-stock-overview-view="trend"]');
   assert.deepEqual(await heights(), single, '台股切到趨勢不跳');
   await (async () => { const b = await page.locator('[data-trend-layer="value"] [data-trend-chart]').boundingBox(); await page.mouse.click(b.x + b.width - 2, b.y + b.height / 2); })();
@@ -147,7 +149,7 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   // 美股：50 + (717.67 − 650) = 117.67 美元 × 31.7 = 3,730（摘要卡 (717.67 − 600) × 31.7）。
   // 屋主 2026-12-12：美股分頁上面的數字也要台幣。
   await page.click('[data-portfolio-market="美股"]');
-  assert.equal(await page.textContent('.yearlyPane .trendChange b'), '+3,730');
+  assert.equal(await page.$$eval('.yearlyPane [data-trend-bar] rect', nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.value), 0)), 3_730);
   await page.click('[data-stock-overview-view="trend"]');
   await (async () => { const b = await page.locator('[data-trend-layer="value"] [data-trend-chart]').boundingBox(); await page.mouse.click(b.x + b.width - 2, b.y + b.height / 2); })();
   assert.equal(await page.textContent('[data-trend-layer="value"] [data-trend-tooltip-value]'), '+NT$ 3,730');

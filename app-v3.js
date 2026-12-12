@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.4';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.4';
-import { calculateUsd } from './usd-core.js?v=V5.5.4';
-import { calculateGold } from './gold-core.js?v=V5.5.4';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.4';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.4';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.4';
+} from './financial-core.js?v=V5.5.5';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.5';
+import { calculateUsd } from './usd-core.js?v=V5.5.5';
+import { calculateGold } from './gold-core.js?v=V5.5.5';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.5';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.5';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.5';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.4';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.4';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.4';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.4';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.4';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.4';
+} from './health-core.js?v=V5.5.5';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.5';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.5';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.5';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.5';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.5';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -448,8 +448,6 @@ function yearlyTrendBody(scope, market = 'all') {
   if (message || !rows.length) {
     return `<div class="trendYearlyEmpty" data-trend-yearly-state="${state}">${message ?? '還沒有股票紀錄'}</div>`;
   }
-  const total = rows.reduce((sum, row) => sum + row.profit, 0);
-  const tone = total > 0 ? 'up' : total < 0 ? 'down' : 'flat';
   const percentMode = trendMode === 'percent';
   const values = rows.map(row => percentMode ? (row.returnRate ?? 0) * 100 : row.profit);
   // 金額模式把每根拆成「股價」與「匯差」兩段；正的往上疊、負的往下疊（屋主 2026-12-09）。
@@ -509,15 +507,13 @@ function yearlyTrendBody(scope, market = 'all') {
     return `<g class="trendBar" data-trend-bar="${row.year}">${rects}<text class="trendBarValue" x="${center}" y="${labelY}" text-anchor="middle" font-size="16">${yearlyBarLabel(row)}</text><text x="${center}" y="222" text-anchor="middle" fill="#8d96a6" font-size="18">${year}</text></g>`;
   }).join('');
   const totalFx = rows.reduce((sum, row) => sum + row.currencyProfit, 0);
-  const signedMoney = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
   // V5.0.0 起每年損益跟摘要卡一樣不拆匯差（全部是 0），圖例就不放；舊引擎的結果才有匯差那段。
-  const marketTotal = key => rows.reduce((sum, row) => sum + row[key], 0);
   const legend = split
-    ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${MARKET_COLORS.tw}"></i>台股 ${signedMoney(marketTotal('twProfit'))}</span><span><i style="background:${MARKET_COLORS.us}"></i>美股 ${signedMoney(marketTotal('usProfit'))}</span></div>`
+    ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${MARKET_COLORS.tw}"></i>台股</span><span><i style="background:${MARKET_COLORS.us}"></i>美股</span></div>`
     : percentMode || Math.abs(totalFx) < 0.5 ? ''
-    : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span><small>其中匯差 ${signedMoney(totalFx)}</small></div>`;
-  const span = rows.length > 1 ? `${rows[0].year}–${rows.at(-1).year}` : String(rows[0].year);
-  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${total > 0 ? '+' : ''}${formatNumber(Math.round(total))}`}</b><span>${span} 股票損益累計</span></div>${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
+    : `<div class="trendYearlyLegend"><span><i class="price"></i>股價</span><span><i class="fx" style="background:${FX_COLOR}"></i>匯差</span></div>`;
+  // 不放累計損益與圖例金額（V5.5.5，屋主 2026-12-12「中間卡片的損益不用顯示」）；每根長條上的年度數字照留。
+  return `${legend}<div class="trendPlot"><svg class="trendChart trendYearly" viewBox="0 0 680 236" aria-label="每年股票損益直方圖">${axis}<line x1="106" y1="${zeroY}" x2="664" y2="${zeroY}" stroke="#8d96a6" stroke-width="1.5"/>${bars}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
 }
 
 // 累計損益趨勢（屋主 2026-12-12「損益的趨勢圖，全部、台股、美股都要」，V5.2.0）。
