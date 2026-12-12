@@ -98,6 +98,13 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   assert.equal(await part('trendBarTw'), 4_000);
   assert.equal(await part('trendBarUs'), 3_730);
   assert.match(await page.textContent('.yearlyPane .profitTrendLegend'), /台股 \+4,000.*美股 \+3,730/);
+  // V5.4.1：每年切到 % 之後再看趨勢，趨勢圖的軸線仍是金額（之前被印成 +13707805.4%）
+  await page.click('[data-trend-toggle]');
+  await page.click('[data-stock-overview-view="trend"]');
+  const axisLabels = await page.$$eval('.profitTrendPane svg > text', nodes => nodes.map(node => node.textContent).filter(text => /[0-9]/.test(text) && !text.includes('/')));
+  assert.ok(axisLabels.length >= 5 && axisLabels.every(text => /M$/.test(text)), axisLabels.join(' '));
+  await page.click('[data-stock-overview-view="yearly"]');
+  await page.click('[data-trend-toggle]');
   assert.equal(await page.locator('[data-holding-toggle]').count(), 0, '每年分頁右上角換成 %');
   // 第三個分頁「趨勢」：累計損益折線（屋主 2026-12-12），終點 = 摘要卡的台幣綜合損益
   await page.click('[data-stock-overview-view="trend"]');
