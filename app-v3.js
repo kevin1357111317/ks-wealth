@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.2.0';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.2.0';
-import { calculateUsd } from './usd-core.js?v=V5.2.0';
-import { calculateGold } from './gold-core.js?v=V5.2.0';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.2.0';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.2.0';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.2.0';
+} from './financial-core.js?v=V5.3.0';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.3.0';
+import { calculateUsd } from './usd-core.js?v=V5.3.0';
+import { calculateGold } from './gold-core.js?v=V5.3.0';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.3.0';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.3.0';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.3.0';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.2.0';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.2.0';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.2.0';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.2.0';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.2.0';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.2.0';
+} from './health-core.js?v=V5.3.0';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.3.0';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.3.0';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.3.0';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.3.0';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.3.0';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -528,23 +528,32 @@ function profitTrendRows(scope, market = 'all') {
     + (market === '台股' ? 0 : toFiniteNumber(row.usProfitUsd) * rate);
   const dates = [...new Set(series.flat().map(row => row.date))].sort();
   const cursors = series.map(() => -1);
+  // 全部分頁另外帶台股、美股兩條（屋主 2026-12-12「全部的趨勢圖加上美股跟台股」），三條同一套口徑，
+  // 所以每一天 台股 + 美股 = 全部。
   let rows = dates.map(date => {
     let profit = 0;
+    let tw = 0;
+    let us = 0;
     series.forEach((owned, index) => {
       while (cursors[index] + 1 < owned.length && owned[cursors[index] + 1].date <= date) cursors[index] += 1;
-      if (cursors[index] >= 0) profit += valueOf(owned[cursors[index]]);
+      if (cursors[index] < 0) return;
+      const row = owned[cursors[index]];
+      profit += valueOf(row);
+      tw += toFiniteNumber(row.twProfit);
+      us += toFiniteNumber(row.usProfitUsd) * rate;
     });
-    return { date, profit };
+    return { date, profit, tw, us };
   });
   // 市場分頁：那個市場還沒有任何損益之前的日子不畫
   const first = rows.findIndex(row => Math.abs(row.profit) > 0.5);
   rows = first < 0 ? [] : rows.slice(first);
   if (ledgerLoaded && rows.length) {
     const key = market === '台股' ? 'tw' : market === '美股' ? 'us' : 'all';
-    const profit = scopes.reduce((sum, owner) => sum + toFiniteNumber(portfolioModelFor(owner)[key]?.profitLocalTwd), 0);
+    const live = bucket => scopes.reduce((sum, owner) => sum + toFiniteNumber(portfolioModelFor(owner)[bucket]?.profitLocalTwd), 0);
     const today = localIsoDate();
-    if (rows.at(-1).date >= today) rows[rows.length - 1] = { date: today, profit };
-    else rows.push({ date: today, profit });
+    const point = { date: today, profit: live(key), tw: live('tw'), us: live('us') };
+    if (rows.at(-1).date >= today) rows[rows.length - 1] = point;
+    else rows.push(point);
   }
   return { state: 'ready', rows, refreshing };
 }
@@ -568,7 +577,10 @@ function profitTrendBody(scope, market = 'all') {
   const last = rows.at(-1).profit;
   const tone = last > 0 ? 'up' : last < 0 ? 'down' : 'flat';
   const color = last > 0 ? '#ff7f91' : last < 0 ? '#72d7a7' : '#8c95a5';
-  const values = rows.map(row => row.profit);
+  const split = market === 'all';
+  const TW_COLOR = '#f0b467';
+  const US_COLOR = '#8b93f8';
+  const values = split ? rows.flatMap(row => [row.profit, row.tw, row.us]) : rows.map(row => row.profit);
   const rawLow = Math.min(0, ...values);
   const rawHigh = Math.max(0, ...values);
   const padding = Math.max((rawHigh - rawLow) * 0.08, 10_000);
@@ -577,7 +589,16 @@ function profitTrendBody(scope, market = 'all') {
   const x = index => 112 + index / Math.max(1, rows.length - 1) * 552;
   const y = value => 22 + (high - value) / Math.max(1, high - low) * 164;
   currentProfitTrendSeries = rows.map((row, index) => ({ ...row, chartX: x(index), chartY: y(row.profit) }));
-  const path = rows.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(row.profit).toFixed(1)}`).join(' ');
+  const pathOf = key => rows.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(row[key]).toFixed(1)}`).join(' ');
+  const path = pathOf('profit');
+  // 台股、美股畫細一點、放在全部那條下面
+  const parts = split
+    ? `<path data-profit-trend-line="tw" d="${pathOf('tw')}" fill="none" stroke="${TW_COLOR}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path data-profit-trend-line="us" d="${pathOf('us')}" fill="none" stroke="${US_COLOR}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`
+    : '';
+  const signedShort = amount => (masked ? '••••' : `${amount > 0 ? '+' : ''}${formatNumber(Math.round(amount))}`);
+  const legend = split
+    ? `<div class="trendYearlyLegend profitTrendLegend"><span><i style="background:${color}"></i>全部</span><span><i style="background:${TW_COLOR}"></i>台股 ${signedShort(rows.at(-1).tw)}</span><span><i style="background:${US_COLOR}"></i>美股 ${signedShort(rows.at(-1).us)}</span></div>`
+    : '';
   const axis = [0, 0.25, 0.5, 0.75, 1].map(step => {
     const value = high - (high - low) * step;
     const axisY = 22 + 164 * step;
@@ -591,9 +612,9 @@ function profitTrendBody(scope, market = 'all') {
   const dateTicks = tickIndexes
     .filter((index, order) => order === 0 || profitTrendTick(rows[index].date) !== profitTrendTick(rows[tickIndexes[order - 1]].date))
     .map(index => `<text x="${x(index)}" y="222" text-anchor="${index === rows.length - 1 ? 'end' : 'middle'}" fill="#8d96a6" font-size="18">${profitTrendTick(rows[index].date)}</text>`).join('');
-  const selection = '<g class="trendSelection" data-profit-trend-selection hidden><line class="trendGuide" data-trend-guide y1="12" y2="190"/><circle class="trendDotHalo" data-trend-dot-halo r="12"/><circle class="trendDot" data-trend-dot r="6"/><g class="trendTooltip" data-trend-tooltip><rect class="trendTooltipBox" x="-105" y="0" width="210" height="56" rx="13"/><text class="trendTooltipDate" data-trend-tooltip-date x="0" y="20" text-anchor="middle"></text><text class="trendTooltipValue" data-trend-tooltip-value x="0" y="43" text-anchor="middle"></text></g></g>';
+  const selection = `<g class="trendSelection" data-profit-trend-selection hidden><line class="trendGuide" data-trend-guide y1="12" y2="190"/><circle class="trendDotHalo" data-trend-dot-halo r="12"/><circle class="trendDot" data-trend-dot r="6"/><g class="trendTooltip" data-trend-tooltip><rect class="trendTooltipBox" x="-105" y="0" width="210" height="${split ? 78 : 56}" rx="13"/><text class="trendTooltipDate" data-trend-tooltip-date x="0" y="20" text-anchor="middle"></text><text class="trendTooltipValue" data-trend-tooltip-value x="0" y="43" text-anchor="middle"></text>${split ? '<text class="trendTooltipDate" data-trend-tooltip-split x="0" y="65" text-anchor="middle"></text>' : ''}</g></g>`;
   const since = `${rows[0].date.slice(0, 4)} 起累計損益`;
-  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${last > 0 ? '+' : ''}${formatNumber(Math.round(last))}`}</b><span>${since}</span></div><div class="trendPlot"><svg class="trendChart" data-trend-chart data-trend-kind="profit" viewBox="0 0 680 236" aria-label="累計股票損益趨勢，點選折線可查看日期與金額">${axis}${zeroLine}${dateTicks}<path d="${path}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/>${selection}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
+  return `<div class="trendChange ${tone}"><b>${masked ? '••••' : `${last > 0 ? '+' : ''}${formatNumber(Math.round(last))}`}</b><span>${since}</span></div>${legend}<div class="trendPlot"><svg class="trendChart" data-trend-chart data-trend-kind="profit" viewBox="0 0 680 236" aria-label="累計股票損益趨勢，點選折線可查看日期與金額">${axis}${zeroLine}${dateTicks}${parts}<path d="${path}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect class="trendChartHit" x="106" y="8" width="558" height="190" fill="transparent"/>${selection}</svg></div>${refreshing ? '<p class="trendYearlyNote">上次的結果，背景更新中…</p>' : ''}`;
 }
 
 function showProfitTrendPoint(event, svg) {
@@ -609,7 +630,9 @@ function showProfitTrendPoint(event, svg) {
   if (!selection.hasAttribute('hidden') && selection.dataset.index === String(index)) return;
   selection.dataset.index = String(index);
   const tooltipX = Math.max(109, Math.min(571, point.chartX));
-  const tooltipY = point.chartY > 88 ? point.chartY - 68 : point.chartY + 14;
+  const splitLine = selection.querySelector('[data-trend-tooltip-split]');
+  const tooltipHeight = splitLine ? 78 : 56;
+  const tooltipY = point.chartY > tooltipHeight + 32 ? point.chartY - tooltipHeight - 12 : point.chartY + 14;
   selection.removeAttribute('hidden');
   for (const attr of ['x1', 'x2']) selection.querySelector('[data-trend-guide]').setAttribute(attr, point.chartX);
   for (const dot of selection.querySelectorAll('[data-trend-dot-halo], [data-trend-dot]')) {
@@ -622,6 +645,10 @@ function showProfitTrendPoint(event, svg) {
   selection.querySelector('[data-trend-tooltip-value]').textContent = masked
     ? 'NT$ ••••••'
     : `${amount > 0 ? '+' : amount < 0 ? '−' : ''}NT$ ${integerFormatter.format(Math.abs(amount))}`;
+  if (splitLine) {
+    const short = value => (masked ? '••••' : `${value > 0 ? '+' : value < 0 ? '−' : ''}${integerFormatter.format(Math.abs(Math.round(value)))}`);
+    splitLine.textContent = `台股 ${short(point.tw)} · 美股 ${short(point.us)}`;
+  }
 }
 
 function trendChart(rows, scope) {
