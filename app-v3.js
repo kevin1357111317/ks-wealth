@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.6';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.6';
-import { calculateUsd } from './usd-core.js?v=V5.5.6';
-import { calculateGold } from './gold-core.js?v=V5.5.6';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.6';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.6';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.6';
+} from './financial-core.js?v=V5.5.7';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.7';
+import { calculateUsd } from './usd-core.js?v=V5.5.7';
+import { calculateGold } from './gold-core.js?v=V5.5.7';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.7';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.7';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.7';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.6';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.6';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.6';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.6';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.6';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.6';
+} from './health-core.js?v=V5.5.7';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.7';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.7';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.7';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.7';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.7';
 
 // App / Supabase -------------------------------------------------------------
 

@@ -484,3 +484,14 @@ button,select{font-size:var(--type-control)}
 .stockOverview .distributionPane .donut{width:auto;height:100%;aspect-ratio:1}
 .stockOverview .distributionPane .donut:after{inset:22%}
 .stockOverview .distributionPane .legend{align-content:center;height:100%}
+
+/* 中間卡片統一字級與顏色（V5.5.7，屋主 2026-12-13「格式、顏色、字體大小統一，不要留那麼多空白」）：
+   三頁的軸線、軸標、長條數字都用 TWR 圖那一套淺色；分布頁圖例列高跟著圖區縮，
+   持股多到八列也不會把卡片撐高（之前 8 列 × 17px = 136px，比圖區 114px 高，其他頁底下就空一截）。 */
+.stockOverview .trendChart [stroke="#293143"]{stroke:#e9efed}
+.stockOverview .trendChart text[font-size="19"],.stockOverview .trendChart text[font-size="18"]{fill:#87938f;font-size:18px}
+.stockOverview .trendChart .trendBarValue{fill:#70817d;font-size:16px;font-weight:700}
+.stockOverview .distributionPane .allocation{min-height:0;overflow:hidden}
+.stockOverview .distributionPane .legend{grid-auto-rows:minmax(0,1.0625rem);min-height:0;overflow:hidden}
+.stockOverview .distributionPane .legendRow{min-height:0;font-size:.6875rem;line-height:1}
+.stockOverview .distributionPane .legendRow b{font-size:.6875rem}
