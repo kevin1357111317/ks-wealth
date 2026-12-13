@@ -511,3 +511,6 @@ button,select{font-size:var(--type-control)}
 .portfolioView .portfolioStockMeta b{margin-top:.125rem}
 .portfolioView .portfolioCount,.portfolioView .portfolioExited{color:var(--pv-muted);font-size:var(--pv-label)}
 .portfolioView .portfolioStockDetail{padding-right:.875rem;padding-left:.875rem}
+/* 圖例圖標（V5.5.9）：折線圖（累計損益、TWR）一律用短線，長條圖（每年）用方塊，分布用圓點 */
+.stockOverview .lineLegend i{width:1rem;height:.1875rem;border-radius:.25rem}
+.stockOverview .portfolioPerformanceAxis text{fill:#87938f;font-size:18px}

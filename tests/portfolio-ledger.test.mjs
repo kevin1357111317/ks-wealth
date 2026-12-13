@@ -192,7 +192,7 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
     await page.mouse.click(chartBox.x + chartBox.width * 650 / 680, chartBox.y + chartBox.height / 2);
     assert.match(await page.textContent('[data-portfolio-performance-selection]'), /2026\/9\/16.*我的 140\.00/s);
     // 跨年時 X 軸刻度也要看得到年份
-    assert.match(await page.textContent('.portfolioPerformanceAxis'), /2019\/10\/23/);
+    assert.match(await page.textContent('.portfolioPerformanceAxis'), /19\/10/, 'X 軸刻度跟累計損益同格式 YY/M（V5.5.9）');
     await page.click('[data-portfolio-market="台股"]');
     assert.match(await page.textContent('.portfolioPerformanceLegend'), /0050/);
     await page.click('[data-portfolio-market="美股"]');
