@@ -225,7 +225,7 @@ const dividendFlowDate = (transaction, events) => {
   return hit && dayGap(hit, transaction.tx_date) <= 120 ? hit : transaction.tx_date;
 };
 
-export function buildHistoricalSnapshots({ stocks, transactions, priceHistory, fxHistory, splitEvents, dividendEvents }) {
+export function buildHistoricalSnapshots({ stocks, transactions, priceHistory, fxHistory, splitEvents, dividendEvents, flatSnapshots = [] }) {
   const stockByKey = new Map((stocks ?? []).map(stock => [stock.key, stock]));
   const scales = scalesByTransaction({ stocks, transactions, priceHistory, splitEvents });
   const adjusted = (transactions ?? []).map(transaction => {
@@ -262,6 +262,7 @@ export function buildHistoricalSnapshots({ stocks, transactions, priceHistory, f
   const currentPrices = new Map();
   let currentFx = 0;
   const snapshots = [];
+  let hadPositions = false;
   // 有標的當天抓不到價格時整天不產生快照。那天的金流不能跟著消失，否則後面每一天的 TWR
   // 都會永久偏掉；先寄放到下一個算得出市值的日子一起扣。
   let pending = { twTwd: 0, usTwd: 0, usUsd: 0 };
@@ -306,8 +307,10 @@ export function buildHistoricalSnapshots({ stocks, transactions, priceHistory, f
     let usTwd = 0;
     let usUsd = 0;
     let complete = true;
+    let hasPositions = false;
     for (const [key, quantity] of shares) {
       if (Math.abs(quantity) < 0.000001) continue;
+      hasPositions = true;
       const stock = stockByKey.get(key);
       const price = currentPrices.get(key);
       if (!stock || !price) { complete = false; break; }
@@ -321,6 +324,9 @@ export function buildHistoricalSnapshots({ stocks, transactions, priceHistory, f
         twTwd += quantity * price * currentFx;
       } else twTwd += quantity * price;
     }
+    // 已出清和缺報價不同。零市值快照只交給年度損益，不改 TWR／累計趨勢的序列。
+    if (hadPositions && !hasPositions) flatSnapshots.push({ date, twTwd: 0, usTwd: 0, usUsd: 0 });
+    hadPositions = hasPositions;
     if (complete && twTwd + usTwd > 0) {
       snapshots.push({ date, twTwd, usTwd, usUsd, flow });
       pending = { twTwd: 0, usTwd: 0, usUsd: 0 };
@@ -393,14 +399,13 @@ export { summarizePerformance };
 // （currencyProfit），其餘是股價（priceProfit）。總額不變，只是把「台幣財富多了多少」拆成
 // 「選股賺的」與「台幣貶值送的」，跟績效歸因的做法一樣。期末匯率取 fxHistory 期末當天或之前最近一筆。
 //
-// 快照只在「有持股而且算得出市值」的日子產生，所以整年最後兩週一張快照都沒有，代表年底
-// 已經全部出清，年底市值是 0，而不是沿用更早那一天的市值。（台股、美股十二月下旬都有開盤，
-// 只要還有持股，最後兩週一定有快照。）
+// 年度結算另外接收確定出清的零市值快照。未能取得估值時，保留原本的 14 天回溯。
 const EMPTY_GAP_DAYS = 14;
 const dayNumber = date => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
-export function yearlyProfit({ snapshots, flows, fxHistory }) {
-  const rows = (snapshots ?? []).filter(row => row?.date);
+export function yearlyProfit({ snapshots, flatSnapshots = [], flows, fxHistory }) {
+  const rows = [...(snapshots ?? []), ...flatSnapshots].filter(row => row?.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
   if (!rows.length) return [];
   const value = row => n(row?.twTwd) + n(row?.usTwd);
   const lastDate = rows.at(-1).date;

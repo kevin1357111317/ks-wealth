@@ -7,7 +7,7 @@ import { buildHistoricalSnapshots, buildPerformanceSeries, downsampleSeries, pro
 // 數字卻是舊的」。把版號跟著回應送出去，前端一比就知道。
 // 只有這支 Function 的程式碼改了才升（改成當次的 APP_VERSION，前端 PERFORMANCE_ENGINE_VERSION
 // 一起改，再部署）；前端單純改版不用動它。tests/app-version.test.mjs 用原始碼指紋擋漏升。
-const FN_VERSION = "V5.5.0";
+const FN_VERSION = "V5.5.12";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -131,7 +131,8 @@ Deno.serve(async (req: Request) => {
   const splitEvents = new Map(stocks.map((stock: StockRow) => [stock.key, histories.get(yahooByKey.get(stock.key) ?? "")?.splits ?? []]));
   const dividendEvents = new Map(stocks.map((stock: StockRow) => [stock.key, histories.get(yahooByKey.get(stock.key) ?? "")?.dividends ?? []]));
   const missing = stocks.filter((stock: StockRow) => !(priceHistory.get(stock.key)?.length)).map((stock: StockRow) => stock.key);
-  const snapshots = buildHistoricalSnapshots({ stocks, transactions, priceHistory, fxHistory, splitEvents, dividendEvents });
+  const flatSnapshots: { date: string; twTwd: number; usTwd: number; usUsd: number }[] = [];
+  const snapshots = buildHistoricalSnapshots({ stocks, transactions, priceHistory, fxHistory, splitEvents, dividendEvents, flatSnapshots });
   const stockByKey = new Map(stocks.map((stock: StockRow) => [stock.key, stock]));
   const txWithTwd = (transactions ?? []).map((transaction: Record<string, unknown>) => {
     const stock = stockByKey.get(String(transaction.stock_key));
@@ -208,7 +209,7 @@ Deno.serve(async (req: Request) => {
   return json({
     fnVersion: FN_VERSION,
     ownerScope, earliest, periods, all: ytd.all, tw: ytd.tw, us: ytd.us,
-    yearly: yearlyProfit({ snapshots, flows, fxHistory }),
+    yearly: yearlyProfit({ snapshots, flatSnapshots, flows, fxHistory }),
     profitTrend: profitTrend({ snapshots, flows }),
     benchmarkLabels: { mixed: "0050＋VOO 動態混合", "0050": "0050", VOO: "VOO", QQQ: "QQQ", SOXX: "SOXX" },
     benchmarkOptions: { all: ["mixed", "VOO", "QQQ", "SOXX"], tw: ["0050"], us: ["VOO", "QQQ", "SOXX"] },
