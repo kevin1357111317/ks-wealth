@@ -492,7 +492,8 @@ test('期間基準點取起算日當天或之前最後一個交易日的收盤',
   assert.match(source, /const periodSnapshots = fromPeriodStart\(snapshots, start\)/);
   assert.match(source, /splits: yahooEventRows\(result, "splits"\)/);
   assert.match(source, /dividends: yahooEventRows\(result, "dividends"\)/);
-  assert.match(source, /buildHistoricalSnapshots\(\{ stocks, transactions, priceHistory, fxHistory, splitEvents, dividendEvents \}\)/);
+  assert.match(source, /buildHistoricalSnapshots\(\{ stocks, transactions, priceHistory, fxHistory, splitEvents, dividendEvents, flatSnapshots \}\)/);
+  assert.match(source, /yearlyProfit\(\{ snapshots, flatSnapshots, flows, fxHistory \}\)/);
 });
 
 test('長期間只抽樣顯示，不改起點與終點', () => {
