@@ -77,6 +77,12 @@ globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValu
   assert.equal(await box('.portfolioMetric'), await box('.stockOverview'));
   const pad = selector => page.$eval(selector, node => getComputedStyle(node).padding);
   assert.equal(await pad('.portfolioMetric'), await pad('.portfolioStockSummary'));
+  // V5.5.9 圖表統一：TWR 圖跟累計損益圖同一個繪圖框、同格式刻度，折線圖例都用短線
+  await page.click('[data-stock-overview-view="trend"]');
+  const firstGrid = selector => page.$eval(selector, node => [node.getAttribute('x1'), node.getAttribute('x2')].join('-'));
+  assert.equal(await firstGrid('.portfolioPerformanceAxis line'), await firstGrid('[data-trend-layer="value"] .trendChart line'));
+  const iconShape = selector => page.$eval(selector, node => { const r = node.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; });
+  assert.equal(await iconShape('.portfolioPerformanceLegend i'), await iconShape('[data-trend-layer="value"] .trendYearlyLegend i'));
   // 軸線、軸標、長條數字三頁同一套顏色
   const style = (selector, prop) => page.$eval(selector, (node, p) => getComputedStyle(node)[p], prop);
   assert.equal(await style('.yearlyPane .trendChart line', 'stroke'), 'rgb(233, 239, 237)');
