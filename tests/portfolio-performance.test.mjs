@@ -537,3 +537,37 @@ test('同一段期間的股數倍率只決定一次，一筆壞資料不會改�
   // 四筆都該用多數決的 4 倍：(1000×3 + 60) × 4 = 12,240 股
   assert.equal(Math.round(rows.at(-1).twTwd / 30.175), 12240);
 });
+
+test('報價變動保留績效，交易修正清快取，舊請求晚回不能覆蓋新結果', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const source = readFileSync(new URL('../app-v3.js', import.meta.url), 'utf8');
+  const pending = [], removed = [];
+  const tx = { id: 1, amount: -10, shares: 1, date: '2025-01-01' };
+  const stocks = [{ key: 'a', ownerScope: 'husband', transactions: [tx] }];
+  const context = {
+    portfolioStocks: [], portfolioRevision: 0, ledgerLoaded: false, ledgerSeen: false, ledgerFlight: null,
+    portfolioPerformance: new Map(), portfolioPerformanceFlights: new Map(),
+    PERFORMANCE_ENGINE_VERSION: 'test', decodePortfolioBootstrap: structuredClone,
+    yearlyCacheKey: owner => owner, localStorage: { removeItem: key => removed.push(key) },
+    sb: { rpc: async () => ({ data: stocks }), functions: { invoke: () => new Promise(resolve => pending.push(resolve)) } },
+  };
+  const api = runInNewContext(source.slice(source.indexOf('function ledgerSignature('), source.indexOf('function scheduleLedgerWarmup('))
+    + '\n({ensureLedger,ensurePortfolioPerformance})', context);
+  await api.ensureLedger();
+  const old = api.ensurePortfolioPerformance('husband');
+  stocks[0].quote = {price: 15};
+  context.ledgerLoaded = false;
+  await api.ensureLedger();
+  assert.equal(removed.length, 0);
+  tx.amount = -12;
+  context.ledgerLoaded = false;
+  await api.ensureLedger();
+  assert.ok(removed.includes('husband'));
+  const fresh = api.ensurePortfolioPerformance('husband');
+  assert.equal(pending.length, 2);
+  pending[1]({data: {status:'ok', revision:2}});
+  await fresh;
+  pending[0]({data: {status:'ok', revision:1}});
+  await old;
+  assert.equal(context.portfolioPerformance.get('husband').revision, 2);
+});

@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.9';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.9';
-import { calculateUsd } from './usd-core.js?v=V5.5.9';
-import { calculateGold } from './gold-core.js?v=V5.5.9';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.9';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.9';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.9';
+} from './financial-core.js?v=V5.5.10';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.10';
+import { calculateUsd } from './usd-core.js?v=V5.5.10';
+import { calculateGold } from './gold-core.js?v=V5.5.10';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.10';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.10';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.10';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.9';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.9';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.9';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.9';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.9';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.9';
+} from './health-core.js?v=V5.5.10';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.10';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.10';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.10';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.10';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.10';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -147,6 +147,7 @@ let portfolioStocks = [];
 let portfolioRevision = 0;
 let portfolioModelCache = { revision: -1, fxRate: null, byOwner: new Map() };
 let ledgerLoaded = false;
+let ledgerSeen = false;
 let ledgerFlight = null;
 // 美金部位自己一本帳，跟 financial_items 沒有連動：買賣只在美金分析頁裡進出。
 let usdTransactions = [];
@@ -1192,6 +1193,7 @@ async function applySession(nextSession) {
   portfolioRevision += 1;
   portfolioPerformance = new Map();
   portfolioPerformanceFlights = new Map();
+  ledgerSeen = false;
   ledgerLoaded = false;
   ledgerFlight = null;
   loanSchedule = [];
@@ -1296,13 +1298,32 @@ async function applyDueLoanPayments() {
   return true;
 }
 
+// 只有交易或標的變更才會影響歷史績效。單純報價更新沿用已算好的歷史。
+function ledgerSignature(stocks) {
+  return JSON.stringify(stocks.map(({ key, symbol, market, currency, ownerScope, transactions }) =>
+    [key, symbol, market, currency, ownerScope, transactions.map(tx => [tx.id, tx.date, tx.kind, tx.shares, tx.amount])]));
+}
+
+function invalidatePortfolioPerformance() {
+  portfolioPerformance = new Map();
+  portfolioPerformanceFlights = new Map();
+  for (const owner of ['husband', 'wife']) {
+    try { localStorage.removeItem(yearlyCacheKey(owner)); } catch { /* storage 可能被停用 */ }
+  }
+}
+
 async function ensureLedger() {
   if (ledgerLoaded) return true;
   if (ledgerFlight) return ledgerFlight;
   ledgerFlight = (async () => {
     const { data, error } = await sb.rpc('klfan_bootstrap');
     if (error || !data) return false;
-    portfolioStocks = decodePortfolioBootstrap(data);
+    const nextStocks = decodePortfolioBootstrap(data);
+    if (ledgerSeen && ledgerSignature(portfolioStocks) !== ledgerSignature(nextStocks)) {
+      invalidatePortfolioPerformance();
+    }
+    portfolioStocks = nextStocks;
+    ledgerSeen = true;
     portfolioRevision += 1;
     ledgerLoaded = true;
     return true;
@@ -1311,6 +1332,7 @@ async function ensureLedger() {
 }
 
 async function ensurePortfolioPerformance(ownerScope) {
+  const flights = portfolioPerformanceFlights;
   const cached = portfolioPerformance.get(ownerScope);
   if (cached && cached.status !== 'error') return true;
   if (cached?.status === 'error') portfolioPerformance.delete(ownerScope);
@@ -1319,6 +1341,7 @@ async function ensurePortfolioPerformance(ownerScope) {
     const { data, error } = await sb.functions.invoke('portfolio-performance', {
       body: { owner_scope: ownerScope },
     });
+    if (flights !== portfolioPerformanceFlights) return false;
     if (error || !data) {
       portfolioPerformance.set(ownerScope, { status: 'error', all: [], tw: [], us: [] });
       return false;
@@ -1327,9 +1350,10 @@ async function ensurePortfolioPerformance(ownerScope) {
     if (data.fnVersion === PERFORMANCE_ENGINE_VERSION) writeYearlyCache(ownerScope, data.yearly, data.profitTrend);
     return true;
   })().catch(() => {
+    if (flights !== portfolioPerformanceFlights) return false;
     portfolioPerformance.set(ownerScope, { status: 'error', all: [], tw: [], us: [] });
     return false;
-  }).finally(() => { portfolioPerformanceFlights.delete(ownerScope); });
+  }).finally(() => { flights.delete(ownerScope); });
   portfolioPerformanceFlights.set(ownerScope, flight);
   return flight;
 }

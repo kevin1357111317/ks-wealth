@@ -278,3 +278,36 @@ test('全部分頁本幣口徑：美股用美金損益乘今日匯率，匯差�
   assert.equal(tw.profitLocalTwd, tw.profitTwd);
   assert.equal(tw.xirrLocal, tw.xirr);
 });
+
+test('同日賣單先匯入：先沖掉舊庫存，再配對同日買單，出清不殘留成本', () => {
+  const tx = (id, date, shares, amount) => ({ id, date, shares, amount, twd: amount * 30 });
+  const transactions = [tx(1,'2025-01-01',1,-10), tx(2,'2025-01-02',-2,36), tx(3,'2025-01-02',1,-15)];
+  const stock = { currency: 'USD', transactions };
+  const m = calculateStockMetrics(stock, 32);
+  assert.equal(m.remainingCostNative, 0);
+  assert.equal(m.realizedLocalTwd, 11 * 32);
+  assert.equal(m.unrealizedTwd, 0);
+  assert.equal(m.realizedTwd, 330);
+  const reopened = calculateStockMetrics({ ...stock, transactions: [...transactions,tx(4,'2025-01-02',1,-17)] }, 32);
+  assert.equal(reopened.remainingCostNative, 17);
+  assert.equal(reopened.realizedNative, 11);
+});
+
+test('全部虧損出清時以買入成本為分母，包含股息與各幣別彙總', () => {
+  const stock = { currency: 'USD', transactions: [
+    {date:'2025-01-01', shares:1, amount:-100, twd:-3000},
+    {date:'2025-02-01', shares:0, amount:2, twd:60, kind:'dividend'},
+    {date:'2025-03-01', shares:-1, amount:90, twd:2700},
+  ] };
+  const {positions, us, all} = calculatePortfolio([stock], 32);
+  for (const row of [positions[0], us, all]) {
+    assert.equal(row.returnRate, -0.08);
+    assert.equal(row.nativeReturnRate, -0.08);
+  }
+  assert.equal(all.returnRateLocal, -0.08);
+  assert.equal(all.profitLocalTwd, -256);
+});
+
+test('同日現金流打平無法年化', () => {
+  assert.equal(xirr([-100, 100].map(amount => ({ date:'2025-01-01', amount }))), null);
+});
