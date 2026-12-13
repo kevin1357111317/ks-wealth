@@ -1,6 +1,14 @@
-import { xirr } from './supabase/functions/portfolio-performance/return-math.js?v=V3.34.1';
+import { xirr as engineXirr } from './supabase/functions/portfolio-performance/return-math.js?v=V3.34.1';
 
-export { xirr };
+// 同一天的現金流沒有時間跨度，不能把搜尋區間下限當作年化報酬。
+export function xirr(cashflows) {
+  const daily = new Map();
+  for (const { date, amount } of cashflows ?? []) {
+    if (date && Number.isFinite(Number(amount))) daily.set(date, (daily.get(date) ?? 0) + Number(amount));
+  }
+  const flows = Array.from(daily, ([date, amount]) => ({ date, amount })).filter(row => Math.abs(row.amount) > 1e-9);
+  return flows.length < 2 ? null : engineXirr(flows);
+}
 
 const EPSILON = 1e-7;
 
@@ -63,7 +71,9 @@ function splitRealizedBy(stock, cashField) {
   let realized = 0;
   const ordered = (stock.transactions ?? []).slice().sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    return number(a.id) - number(b.id);
+    // id 是匯入順序。同日先排入買單，舊庫存仍在佇列最前面。
+    const side = tx => number(tx.shares) > 0 ? 0 : 1;
+    return side(a) - side(b) || number(a.id) - number(b.id);
   });
   ordered.forEach(tx => {
     const cash = number(tx[cashField]);
@@ -151,9 +161,9 @@ export function calculateStockMetrics(stock, fxRate, today = localIsoDate()) {
   const profitNative = currentValueNative - netInvestedNative;
   // 淨投入仍是畫面上的現金流口徑。部位全部出清後，賣出收入可能讓淨投入
   // 變成 0 或負數；這時不能讓報酬率消失，改以歷史買進成本當分母。
-  // 尚有正淨投入的既有部位維持原本定義，避免改寫已上線數字。
-  const returnBaseTwd = netInvestedTwd > EPSILON ? netInvestedTwd : purchaseCostTwd;
-  const returnBaseNative = netInvestedNative > EPSILON ? netInvestedNative : purchaseCostNative;
+  // 出清虧損時淨投入就是虧損額，仍要用買入成本。持有中維持原定義。
+  const returnBaseTwd = shares > EPSILON && netInvestedTwd > EPSILON ? netInvestedTwd : purchaseCostTwd;
+  const returnBaseNative = shares > EPSILON && netInvestedNative > EPSILON ? netInvestedNative : purchaseCostNative;
   const stockProfitTwd = stock.currency === 'USD' ? profitNative * number(fxRate) : profitNative;
   const localTwd = values => Object.fromEntries(Object.entries(values).map(([key, value]) =>
     [key.replace(/Native$/, 'LocalTwd'), stock.currency === 'USD' ? value * number(fxRate) : value]));
@@ -207,10 +217,10 @@ export function calculatePortfolio(stocks, fxRate, today = localIsoDate()) {
     const dividendsNative = nativeCurrency
       ? rows.reduce((sum, row) => sum + row.dividendsNative, 0) : null;
     const profitNative = nativeCurrency ? currentValueNative - netInvestedNative : null;
-    const returnBaseTwd = totals.netInvestedTwd > EPSILON
+    const returnBaseTwd = totals.holdings > 0 && totals.netInvestedTwd > EPSILON
       ? totals.netInvestedTwd : totals.purchaseCostTwd;
     const returnBaseNative = nativeCurrency
-      ? (netInvestedNative > EPSILON ? netInvestedNative : totals.purchaseCostNative)
+      ? (totals.holdings > 0 && netInvestedNative > EPSILON ? netInvestedNative : totals.purchaseCostNative)
       : null;
     if (totals.currentValueTwd > 0) cashflows.push({ date: today, amount: totals.currentValueTwd });
     if (nativeCurrency && currentValueNative > 0) nativeCashflows.push({ date: today, amount: currentValueNative });
@@ -221,7 +231,7 @@ export function calculatePortfolio(stocks, fxRate, today = localIsoDate()) {
     const netInvestedLocalTwd = rows.reduce((sum, row) => sum + row.netInvestedNative * scaleOf(row), 0);
     const purchaseCostLocalTwd = rows.reduce((sum, row) => sum + row.purchaseCostNative * scaleOf(row), 0);
     const profitLocalTwd = totals.currentValueTwd - netInvestedLocalTwd;
-    const returnBaseLocal = netInvestedLocalTwd > EPSILON ? netInvestedLocalTwd : purchaseCostLocalTwd;
+    const returnBaseLocal = totals.holdings > 0 && netInvestedLocalTwd > EPSILON ? netInvestedLocalTwd : purchaseCostLocalTwd;
     const localCashflows = rows.flatMap(row => row.transactions.map(tx => ({ date: tx.date, amount: number(tx.amount) * scaleOf(row) })));
     if (totals.currentValueTwd > 0) localCashflows.push({ date: today, amount: totals.currentValueTwd });
     return {
