@@ -11,13 +11,13 @@ import {
   normalizeFinancialItem,
   parseNonNegative,
   toFiniteNumber,
-} from './financial-core.js?v=V5.5.10';
-import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.10';
-import { calculateUsd } from './usd-core.js?v=V5.5.10';
-import { calculateGold } from './gold-core.js?v=V5.5.10';
-import { calculateLoanCashflow } from './loan-core.js?v=V5.5.10';
-import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.10';
-import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.10';
+} from './financial-core.js?v=V5.5.11';
+import { calculatePortfolio, decodePortfolioBootstrap, localIsoDate, sortPortfolioPositions } from './portfolio-core.js?v=V5.5.11';
+import { calculateUsd } from './usd-core.js?v=V5.5.11';
+import { calculateGold } from './gold-core.js?v=V5.5.11';
+import { calculateLoanCashflow } from './loan-core.js?v=V5.5.11';
+import { maintenanceRatio, parseCollateral } from './pledge-core.js?v=V5.5.11';
+import { buildPersonalTrendRows, filterTrendRowsFrom, linearTrend } from './trend-core.js?v=V5.5.11';
 import {
   buildHealthComparison,
   buildHealthDomains,
@@ -26,12 +26,12 @@ import {
   healthReferenceBoundaries,
   healthReferenceMarkers,
   selectCoupleHealthTrendGroups,
-} from './health-core.js?v=V5.5.10';
-import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.10';
-import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.10';
-import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.10';
-import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.10';
-import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.10';
+} from './health-core.js?v=V5.5.11';
+import { calculateInsuranceSummary, decodeInsuranceNote } from './insurance-core.js?v=V5.5.11';
+import { calculatePropertyLedger, latestInCategory, propertyFacts } from './property-core.js?v=V5.5.11';
+import { bodyCompositionModel, renderBodyComposition, bindBodyComposition } from './body-composition.js?v=V5.5.11';
+import { withClockSkewRetry } from './supabase-fetch.js?v=V5.5.11';
+import { HOME_CACHE_PREFIX, decodeHomeCache, encodeHomeCache, homeCacheKey, readStoredUser } from './home-cache-core.js?v=V5.5.11';
 
 // App / Supabase -------------------------------------------------------------
 
@@ -317,10 +317,23 @@ const trendPercentToggle = () => `<button class="trendToggle" data-trend-toggle>
 const YEARLY_CACHE_PREFIX = 'ks-yearly|';
 const yearlyCacheKey = owner => session?.user?.id ? `${YEARLY_CACHE_PREFIX}${session.user.id}|${owner}` : '';
 
+// 僅存交易內容的摘要。重開或換裝置修改後，舊圖不能套用到新交易。
+function ledgerCacheTag() {
+  if (!ledgerSeen) return null;
+  const data = ledgerSignature(portfolioStocks);
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < data.length; i++) {
+    const code = data.charCodeAt(i);
+    a = Math.imul(a ^ code, 16777619);
+    b = Math.imul(b, 33) ^ code;
+  }
+  return [data.length, a, b].join('.');
+}
+
 function readYearlyCache(owner) {
   try {
     const cached = JSON.parse(localStorage.getItem(yearlyCacheKey(owner)) ?? 'null');
-    return cached?.engine === PERFORMANCE_ENGINE_VERSION && Array.isArray(cached.yearly) ? cached.yearly : null;
+    return ledgerSeen && cached?.tag === ledgerCacheTag() && cached.engine === PERFORMANCE_ENGINE_VERSION && Array.isArray(cached.yearly) ? cached.yearly : null;
   } catch { return null; }
 }
 
@@ -328,7 +341,7 @@ function readYearlyCache(owner) {
 function readProfitTrendCache(owner) {
   try {
     const cached = JSON.parse(localStorage.getItem(yearlyCacheKey(owner)) ?? 'null');
-    return cached?.engine === PERFORMANCE_ENGINE_VERSION && Array.isArray(cached.profitTrend) ? cached.profitTrend : null;
+    return ledgerSeen && cached?.tag === ledgerCacheTag() && cached.engine === PERFORMANCE_ENGINE_VERSION && Array.isArray(cached.profitTrend) ? cached.profitTrend : null;
   } catch { return null; }
 }
 
@@ -336,7 +349,7 @@ function writeYearlyCache(owner, yearly, profitTrend) {
   const key = yearlyCacheKey(owner);
   if (!key || !Array.isArray(yearly)) return;
   try {
-    localStorage.setItem(key, JSON.stringify({ engine: PERFORMANCE_ENGINE_VERSION, yearly, profitTrend: Array.isArray(profitTrend) ? profitTrend : null, savedAt: new Date().toISOString() }));
+    localStorage.setItem(key, JSON.stringify({ tag: ledgerCacheTag(), engine: PERFORMANCE_ENGINE_VERSION, yearly, profitTrend: Array.isArray(profitTrend) ? profitTrend : null, savedAt: new Date().toISOString() }));
   } catch { /* 空間不夠或 storage 被關：下次照舊等線上算完 */ }
 }
 
@@ -3386,6 +3399,10 @@ async function editItem(item, defaultOwner, defaultKind) {
   const ledgerStock = item?.portfolio_stock_key
     ? allPortfolioModel()?.positions.find(row => row.key === item.portfolio_stock_key) ?? null
     : null;
+  if (item?.portfolio_stock_key && !ledgerStock) {
+    setNonBlockingStatus('私帳尚未同步，請重新整理後再編輯。');
+    return;
+  }
   let owner = item?.owner_scope || defaultOwner || 'husband';
   let kind = item?.kind || defaultKind || 'asset';
   let mode = modeForItem(item, kind);
@@ -3633,7 +3650,10 @@ async function editItem(item, defaultOwner, defaultKind) {
 
   const saveLedgerStock = async ({ ownerScope }) => {
     // 私帳是延遲載入的。沒載好就往下走，下面比對不到既有標的，同一檔會被開成第二筆。
-    await ensureLedger();
+    saving = true;
+    saveButton.disabled = true;
+    saveButton.textContent = '儲存中…';
+    if (!await ensureLedger()) throw new Error('私帳載入失敗，未寫入交易，請重新同步。');
     const marketLabel = mode === 'stock-us' ? '美股' : '台股';
     const currency = mode === 'stock-us' ? 'USD' : 'TWD';
     // 台股查得到就用證交所的代號與正式名稱，查不到才照使用者輸入的存。美股一律英文代號。
@@ -3648,10 +3668,6 @@ async function editItem(item, defaultOwner, defaultKind) {
     let key = item?.portfolio_stock_key ?? null;
     const isNewStock = !key;
     const transaction = readTransaction({ required: !key });
-
-    saving = true;
-    saveButton.disabled = true;
-    saveButton.textContent = '儲存中…';
 
     if (key) {
       const { error } = await sb.from('klfan_stocks')
