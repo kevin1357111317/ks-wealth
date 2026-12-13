@@ -105,7 +105,14 @@ test('新增財務項目選台股就能記交易，而且不會重複記帳', { 
   await t.test('第一筆交易寫進私帳，資產列由觸發器產生', async () => {
     await page.fill('#txAmount', '2400000');
     await page.fill('#txShares', '1000');
-    await save();
+    // 同一事件迴圈送出兩次，第二次必須在任何 await 前被攔下。
+    await page.evaluate(() => {
+      const form = document.querySelector('#editform');
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await page.waitForSelector('#editform', { state: 'detached', timeout: 10000 });
+    await settle();
     const data = await db();
     assert.equal(data.klfan_stocks.length, 1);
     assert.equal(data.klfan_stocks[0].symbol, 'TPE:2330', '裸代號要自動補交易所前綴');
