@@ -34,7 +34,7 @@ for (const [i, name] of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9'].e
   db.klfan_transactions.push({ id: 10 + i, stock_key: name, tx_date: '2025-01-05', amount: -9000, shares: 1, kind: 'trade' });
   QUOTES[name] = 100 + i * 37; syncTrigger(name);
 }
-globalThis.__performanceEngine = 'V5.5.0';
+globalThis.__performanceEngine = 'V5.5.12';
 globalThis.__performanceProfitTrend = [{ date: '2025-01-06', twProfit: 0, usProfitUsd: 0 }, { date: '2026-12-10', twProfit: 2_000, usProfitUsd: 0 }];
 globalThis.__performanceYearly = [{ year: 2026, endDate: '2026-12-10', startValue: 0, endValue: 22_000, netFlow: 20_000,
   profit: 2_000, priceProfit: 2_000, currencyProfit: 0, usProfitTwd: 0, usProfitUsd: 0,
