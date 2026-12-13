@@ -32,7 +32,7 @@ db.klfan_transactions.push({ id: 1, stock_key: '台積電', tx_date: '2026-01-05
 db.klfan_transactions.push({ id: 2, stock_key: 'QQQ', tx_date: '2026-01-05', amount: -600, shares: 1, kind: 'trade', twd: -18000 });
 syncTrigger('台積電'); syncTrigger('QQQ');
 // 引擎的每年損益：最後一張快照 12/10，台股市值 22,000、QQQ 650 美元（交易當天匯率 30 → 美股損益 1,500 台幣 / 50 美元）。
-globalThis.__performanceEngine = 'V5.5.0';
+globalThis.__performanceEngine = 'V5.5.12';
 // 累計損益趨勢（V5.2.0）：台股台幣、美股美金；第一點全是 0 不畫，最後接上摘要卡的即時損益。
 globalThis.__performanceProfitTrend = [{ date: '2026-01-02', twProfit: 0, usProfitUsd: 0 },
   { date: '2026-06-01', twProfit: -1_000, usProfitUsd: 20 }, { date: '2026-12-10', twProfit: 2_000, usProfitUsd: 50 }];
@@ -189,7 +189,7 @@ db.klfan_stocks.push({ key: 'QQQ', display: 'QQQ', market: '美股', currency: '
 db.klfan_transactions.push({ id: 1, stock_key: '台積電', tx_date: '2025-01-05', amount: -20000, shares: 10, kind: 'trade' });
 db.klfan_transactions.push({ id: 2, stock_key: 'QQQ', tx_date: '2025-01-05', amount: -600, shares: 1, kind: 'trade', twd: -18000 });
 syncTrigger('台積電'); syncTrigger('QQQ');
-globalThis.__performanceEngine = 'V5.5.0';
+globalThis.__performanceEngine = 'V5.5.12';
 // 2025-12-31 收在台股 +500、美股 +10 美元（× 31.7 = 317）；期間固定全部，所以不扣這 817
 globalThis.__performanceProfitTrend = [{ date: '2025-01-06', twProfit: 0, usProfitUsd: 0 },
   { date: '2025-12-31', twProfit: 500, usProfitUsd: 10 }, { date: '2026-12-10', twProfit: 2_000, usProfitUsd: 50 }];`;
